@@ -2,3 +2,5 @@ node_modules/
 runs/
 .vercel/
 .env*
+
+.vercel
