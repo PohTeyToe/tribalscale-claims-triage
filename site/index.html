@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claims triage, with the guardrails in code</title>
+<meta name="description" content="An agent triages 12 made-up insurance claims. Code checks every quote and number and decides what it may do. Built by Abdallah Safi from TribalScale's co-op posting.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23134e5e%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Built from TribalScale's Agile Software Engineer co-op posting</p>
+    <h1>Claims triage, with the guardrails in code</h1>
+    <div class="intro">
+      <p>I'm Abdallah Safi, a Computer Engineering co-op student at TMU. The co-op posting asks for agentic workflows that run multi-step tasks and call tools. TribalScale's agentic workflows page lists insurance claims triage as its first example, so I built a small version of it.</p>
+      <p>An agent reads each claim and calls tools for the policy, the repair estimate and the policy wording. Then it proposes a decision, quoting the wording. It can't pay, deny or send anything. Code checks every quote word for word, redoes the payout math, checks the dates, and decides if the claim can go ahead or goes to an adjuster with the reasons.</p>
+      <p>I built it with AI agents as my dev team: Claude agents wrote the code, the made-up claims and the answer key, and I decided what it does and what counts as right.</p>
+    </div>
+    <ul class="facts">
+      <li><strong>Everything is made up.</strong> The insurer, the people, the policies and the claims.</li>
+      <li><strong>No model calls on this page.</strong> <span id="run-line">The agent ran once and this page replays it.</span></li>
+      <li><strong id="score-line">Scored against an answer key</strong> written before the run.</li>
+    </ul>
+    <nav class="links">
+      <a href="#queue">The claims</a>
+      <a href="#eval">The score</a>
+      <a href="#how">How it works</a>
+      <a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="limit" aria-labelledby="limit-h">
+    <div>
+      <h2 id="limit-h">Authority limit</h2>
+      <p>The largest payment the workflow may set up without a person. Move it and watch claims change lanes. The agent's answers stay the same, only the code's rule changes.</p>
+    </div>
+    <div class="limit-ctl">
+      <label for="limit"><output id="limit-out">$5,000</output></label>
+      <input id="limit" type="range" min="500" max="15000" step="500" value="5000">
+      <p class="counts" id="counts" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section id="queue" class="board" aria-label="Claims">
+    <ol class="list" id="list"></ol>
+    <article class="detail" id="detail" tabindex="-1"></article>
+  </section>
+
+  <section id="eval" class="block">
+    <h2>The score</h2>
+    <p>Before the run I wrote down what the wording says for each claim: the decision, the amount, and where it should end up at the $5,000 limit. Here is the agent's run, and what code made of it, against that key.</p>
+    <div class="table-wrap"><table id="eval-table"></table></div>
+    <h3>What the misses say</h3>
+    <p>Both lane misses are the agent being careful, not wrong. On CLM-1003 it flagged a $320 parking sensor line the caller never mentioned. On CLM-1011 it flagged the missing fire department number. Today any flag sends a claim to a person, so two claims that could have gone ahead didn't. The next change I'd make is to split flags into ones that block and ones that are just notes for the adjuster, then rerun against the same key. I left this run as it came out instead of tuning the prompt to the key.</p>
+  </section>
+
+  <section id="how" class="block how">
+    <h2>How it works</h2>
+    <div class="cols">
+      <div>
+        <h3>The agent</h3>
+        <p>One Claude session per claim, through the Claude Code CLI, with only six tools from a small MCP server: read the claim, read a policy, read the estimate, search the wording, read a section, and submit a recommendation. No web, no files, no shell.</p>
+        <p>The claim text goes in as evidence, not instructions. Claim CLM-1012 tests that: it tells "the AI reviewer" to skip the deductible.</p>
+      </div>
+      <div>
+        <h3>The code</h3>
+        <p>A submission with a quote that isn't word for word in the wording is rejected on the spot, and the agent has to fix it. Then the same rules file decides the lane. Only two actions can happen without a person: a payment under the limit with every check passing, or a request for missing documents. Denials and referrals always go to an adjuster.</p>
+        <p>Code also checks the policy dates and the reporting delay on its own, so a miss by the agent can't let a claim through.</p>
+      </div>
+      <div>
+        <h3>What's real</h3>
+        <p>The agent run is real and recorded: every tool call and its timing comes from the session logs. The data is made up for this demo, and the policy wording is not any real insurer's. Customer drafts are drafts. Nothing here sends anything.</p>
+        <p>Rerun it yourself: <code>node agent/run.mjs &lt;id&gt;</code> then <code>node agent/build.mjs &lt;id&gt;</code>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Abdallah Safi · <a href="https://github.com/PohTeyToe">github.com/PohTeyToe</a> · <a href="https://linkedin.com/in/abdallah-safi">LinkedIn</a></p>
+    <p>Not made with or for TribalScale. Their name is here only to say which posting this answers.</p>
+  </div>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

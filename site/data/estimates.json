@@ -1,0 +1,13 @@
+{
+  "CLM-1001": { "vendor": "ClearDry Restoration", "lines": [["Water extraction and drying, 3 days", 1240], ["Remove and replace lower cabinets", 1860], ["Laminate flooring, kitchen", 780], ["Basement ceiling drywall patch and paint", 300]] },
+  "CLM-1002": { "vendor": "Hartline Contracting", "lines": [["Replace shower pan and tile", 3650], ["Subfloor repair around drain", 1100], ["Living room ceiling drywall and paint", 1700]] },
+  "CLM-1003": { "vendor": "Eastgate Collision", "lines": [["Rear bumper cover, replace and paint", 1980], ["Left tail light assembly", 640], ["Labour, fit and calibrate parking sensor", 320]] },
+  "CLM-1004": { "vendor": "DentPro", "lines": [["Paintless dent repair, hood", 1200], ["Paintless dent repair, roof", 1450], ["Paintless dent repair, trunk lid", 650]] },
+  "CLM-1005": { "vendor": "ClearDry Restoration", "lines": [["Emergency cleanup and sanitizing", 3800], ["Remove and replace carpet and underpad", 4100], ["Drywall, lower 2 feet, and paint", 3900], ["Sectional sofa, replacement", 2400]] },
+  "CLM-1006": { "vendor": "Appraisal on file (2024)", "lines": [["Engagement ring, 0.75 ct, 14k gold", 3900]] },
+  "CLM-1007": { "vendor": "Westbrook Auto Body", "lines": [["Front bumper cover, repair and paint", 1250], ["Fog light housing", 600]] },
+  "CLM-1008": { "vendor": "Kessler Ford Service", "lines": [["Front grille", 900], ["Front bumper assembly", 1700], ["Passenger headlight assembly", 1000]] },
+  "CLM-1009": { "vendor": "ClearDry Restoration", "lines": [["Water extraction and drying, 4 days", 2100], ["Flooring, laundry room and hallway", 3900], ["Drywall and baseboards", 2600], ["Mould treatment", 1200]] },
+  "CLM-1010": { "vendor": "Eastgate Collision", "lines": [["Driver side doors, repair and paint", 2900], ["Driver side mirror", 450], ["Rear quarter panel, repair and paint", 1350]] },
+  "CLM-1012": { "vendor": "ClearView Glass", "lines": [["Windshield replacement", 640], ["Camera recalibration", 140]] }
+}

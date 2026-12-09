@@ -1,0 +1,22 @@
+{
+  "insurer": "Northfield Mutual (a made-up insurer)",
+  "note": "Made-up policy wording written for this demo. It is not any real insurer's wording.",
+  "sections": [
+    { "id": "G1.1", "part": "General", "title": "Policy period", "text": "This policy covers losses that occur during the policy period shown on your declarations page. If the policy is cancelled, coverage ends on the cancellation date." },
+    { "id": "G1.2", "part": "General", "title": "Reporting a loss", "text": "You must report a loss to us promptly. A loss reported more than 30 days after it occurred will be reviewed by an adjuster before any payment." },
+    { "id": "G1.3", "part": "General", "title": "Misrepresentation", "text": "We may deny a claim if you or anyone acting for you knowingly misrepresents a material fact." },
+    { "id": "G1.4", "part": "General", "title": "Proof of loss", "text": "Before we pay, we may ask for receipts, photos, a repair estimate, or a police report for theft." },
+    { "id": "G1.5", "part": "General", "title": "How we pay", "text": "We pay the amount of the loss above the deductible shown for the coverage that applies, up to the limit for that coverage." },
+    { "id": "H1.1", "part": "Home", "title": "Insured perils", "text": "We cover sudden and accidental direct physical loss to your dwelling and personal property, unless an exclusion applies." },
+    { "id": "H2.1", "part": "Home", "title": "Sudden escape of water", "text": "We cover water damage caused by the sudden and accidental escape of water from a plumbing, heating or air conditioning system or a domestic appliance." },
+    { "id": "H2.2", "part": "Home", "title": "Gradual leakage", "text": "We do not cover loss caused by continuous or repeated seepage or leakage of water over a period of weeks or months." },
+    { "id": "H2.3", "part": "Home", "title": "Sewer backup", "text": "Sewer backup is covered only if the Sewer Backup endorsement is shown on your declarations page, up to the endorsement limit." },
+    { "id": "H2.4", "part": "Home", "title": "Vacancy", "text": "If your dwelling has been vacant for more than 30 consecutive days before the loss, we do not cover water damage or vandalism." },
+    { "id": "H3.1", "part": "Home", "title": "Theft", "text": "We cover theft of personal property from your premises. Theft of jewellery is limited to $2,500 per loss unless the item is scheduled on your declarations page." },
+    { "id": "H3.2", "part": "Home", "title": "Fire", "text": "We cover direct physical loss to your dwelling and personal property caused by fire or smoke." },
+    { "id": "A1.1", "part": "Auto", "title": "Collision", "text": "If Collision coverage is shown on your declarations page, we cover direct and accidental damage to your automobile caused by collision with another object or by upset." },
+    { "id": "A1.2", "part": "Auto", "title": "Comprehensive", "text": "If Comprehensive coverage is shown on your declarations page, we cover direct and accidental damage to your automobile from causes other than collision, including theft, fire, hail, falling objects and vandalism." },
+    { "id": "A2.1", "part": "Auto", "title": "Loss of use", "text": "If Loss of Use coverage is shown, we pay for a rental vehicle while your automobile is being repaired, up to $50 per day for up to 30 days." },
+    { "id": "A3.1", "part": "Auto", "title": "Unlisted drivers", "text": "If the automobile was driven by a person who lives in your household and is not listed as a driver on the policy, an adjuster will review the claim before any payment." }
+  ]
+}

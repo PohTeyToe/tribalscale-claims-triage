@@ -1,0 +1,12 @@
+{
+  "name": "tribalscale-claims-triage",
+  "private": true,
+  "type": "module",
+  "description": "Claims triage agent with its guardrails in code. Made-up data. Built from TribalScale's public co-op posting.",
+  "scripts": {
+    "agent": "node agent/run.mjs",
+    "build-data": "node agent/build.mjs",
+    "test": "node --test agent/rules.test.mjs",
+    "serve": "npx --yes serve site -l 5173"
+  }
+}
