@@ -1,5 +1,5 @@
 {
-  "note": "Written by hand before the agent ran. decision and amount are what the wording says. route is where the claim should end up at the default $5,000 limit.",
+  "note": "Written from the wording before the agent first ran, by the Claude agent building this demo. Not changed after the runs. decision and amount are what the wording says. route is where the claim should end up at the default $5,000 limit.",
   "written": "2026-12-09",
   "claims": {
     "CLM-1001": { "decision": "pay", "coverage": "dwelling", "amount": 3180, "route": "act", "why": "Sudden burst of a supply line is covered (H2.1). $4,180 less the $1,000 deductible." },

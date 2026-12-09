@@ -83,7 +83,9 @@ blockquote { margin: 0 0 12px; padding: 10px 14px; background: #f8f7f3; border-l
 .cites .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 0 7px; border-radius: 99px; }
 .cites .ok .tag { background: var(--act-bg); color: var(--act); }
 .cites .bad .tag { background: #f7e1df; color: var(--bad); }
-.flags li { padding-left: 12px; border-left: 3px solid #e6c77d; }
+.cites, .flags, .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
+.flags li { padding-left: 12px; border-left: 3px solid #d98b3a; }
+.notes li { padding-left: 12px; border-left: 3px solid var(--line); color: #3d4148; }
 .checks li { display: grid; grid-template-columns: 1.4em 1fr; gap: 6px; }
 .checks .mark { font-weight: 700; }
 .checks .ok .mark { color: var(--act); }

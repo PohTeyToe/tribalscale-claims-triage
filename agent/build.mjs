@@ -40,4 +40,6 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.meta.json'))) {
 
 const out = { runId, model: manifest.model, effort: manifest.effort, finished: manifest.finished, claims };
 writeFileSync(join(ROOT, 'site/data/run.json'), JSON.stringify(out, null, 1));
+const missing = Object.entries(claims).filter(([, c]) => !c.recommendation).map(([id]) => id);
+if (missing.length) throw new Error(`no accepted recommendation for ${missing.join(', ')}; rerun those claims`);
 console.log(`wrote site/data/run.json: ${Object.keys(claims).length} claims, ${Object.values(claims).filter((c) => !c.recommendation).length} without an accepted recommendation`);

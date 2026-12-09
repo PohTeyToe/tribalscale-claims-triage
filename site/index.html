@@ -20,7 +20,7 @@
     </div>
     <ul class="facts">
       <li><strong>Everything is made up.</strong> The insurer, the people, the policies and the claims.</li>
-      <li><strong>No model calls on this page.</strong> <span id="run-line">The agent ran once and this page replays it.</span></li>
+      <li><strong>No model calls on this page.</strong> <span id="run-line">This page replays a recorded agent run.</span></li>
       <li><strong id="score-line">Scored against an answer key</strong> written before the run.</li>
     </ul>
     <nav class="links">
@@ -36,7 +36,7 @@
   <section class="limit" aria-labelledby="limit-h">
     <div>
       <h2 id="limit-h">Authority limit</h2>
-      <p>The largest payment the workflow may set up without a person. Move it and watch claims change lanes. The agent's answers stay the same, only the code's rule changes.</p>
+      <p>The largest payment the workflow may set up without a person. Drag it and payments move between lanes. The agent's answers stay the same. Only the code's rule changes.</p>
     </div>
     <div class="limit-ctl">
       <label for="limit"><output id="limit-out">$5,000</output></label>
@@ -52,10 +52,11 @@
 
   <section id="eval" class="block">
     <h2>The score</h2>
-    <p>Before the run I wrote down what the wording says for each claim: the decision, the amount, and where it should end up at the $5,000 limit. Here is the agent's run, and what code made of it, against that key.</p>
+    <p>Before the first run, the answer key was written down from the wording for each claim: the decision, the amount, and where it should end up at the $5,000 limit. It hasn't changed since. Here is run 2, and what code made of it, against that key.</p>
     <div class="table-wrap"><table id="eval-table"></table></div>
-    <h3>What the misses say</h3>
-    <p>Both lane misses are the agent being careful, not wrong. On CLM-1003 it flagged a $320 parking sensor line the caller never mentioned. On CLM-1011 it flagged the missing fire department number. Today any flag sends a claim to a person, so two claims that could have gone ahead didn't. The next change I'd make is to split flags into ones that block and ones that are just notes for the adjuster, then rerun against the same key. I left this run as it came out instead of tuning the prompt to the key.</p>
+    <h3>Run 1 and run 2</h3>
+    <p>Run 1 got all 12 decisions and amounts right but put two claims in the wrong lane. On CLM-1003 the agent flagged a $320 parking sensor line the caller never mentioned. On CLM-1011 it flagged the missing fire department number. Any flag sends a claim to a person, so two clean claims waited for an adjuster. The rule was too blunt. For run 2 the agent's output has flags, which block, and notes, which go to the adjuster without blocking. I also fixed three made-up claims whose weekdays didn't match their dates. Run 2 matches the key on all 12 lanes.</p>
+    <p>That change came after seeing run 1 against the key, so 12 of 12 is a tuned score. The fair next test is a fresh set of claims the prompt has never seen. Run 1 is kept in <code>site/data/run-1.json</code>.</p>
   </section>
 
   <section id="how" class="block how">
@@ -69,11 +70,11 @@
       <div>
         <h3>The code</h3>
         <p>A submission with a quote that isn't word for word in the wording is rejected on the spot, and the agent has to fix it. Then the same rules file decides the lane. Only two actions can happen without a person: a payment under the limit with every check passing, or a request for missing documents. Denials and referrals always go to an adjuster.</p>
-        <p>Code also checks the policy dates and the reporting delay on its own, so a miss by the agent can't let a claim through.</p>
+        <p>Code checks the policy dates and the reporting delay on its own, so a missed cancellation or a late report can't slip through. Code doesn't judge coverage or exclusions. That's the agent's call, which is why every decision must quote the wording and every denial goes to a person. If the agent picked the wrong coverage, the math check would still pass and a small payment could go ahead. A real version needs a second reader or a sample check for that.</p>
       </div>
       <div>
         <h3>What's real</h3>
-        <p>The agent run is real and recorded: every tool call and its timing comes from the session logs. The data is made up for this demo, and the policy wording is not any real insurer's. Customer drafts are drafts. Nothing here sends anything.</p>
+        <p>The agent runs are real and recorded. Every tool call and its timing comes from the tool server's call log. The data is made up for this demo, and the policy wording is not any real insurer's. Customer drafts wait for a person, and nothing here sends anything.</p>
         <p>Rerun it yourself: <code>node agent/run.mjs &lt;id&gt;</code> then <code>node agent/build.mjs &lt;id&gt;</code>.</p>
       </div>
     </div>

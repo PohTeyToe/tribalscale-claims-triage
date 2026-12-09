@@ -20,7 +20,7 @@ let limit = 5000;
 let selected = location.hash.startsWith('#CLM-') ? location.hash.slice(1) : items[0].claim.id;
 
 const runDate = new Date(run.finished).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' });
-$('run-line').textContent = `The agent (Claude Opus 5.5, ${run.effort} effort) ran once on ${runDate}. This page replays that run.`;
+$('run-line').textContent = `This page replays run 2 of the agent (Claude Opus 5.5, ${run.effort} effort), recorded ${runDate}.`;
 
 function renderList() {
   let act = 0;
@@ -48,6 +48,7 @@ function renderDetail() {
   const cites = verifyCites(rec.cites, wording);
   const total = estimateTotal(estimate);
   const keyMatch = rec.decision === k.decision && (k.amount == null || rec.amount === k.amount);
+  const laneMatch = decide(it, 5000).action === k.route;
   $('detail').innerHTML = `
     <div class="d-head">
       <div><p class="id">${claim.id} · ${policy.type === 'home' ? 'Home' : 'Auto'} · ${esc(claim.channel)}</p><h2>${esc(claim.subject)}</h2></div>
@@ -70,7 +71,7 @@ function renderDetail() {
       <section class="card">
         <div class="card-h"><h3>What the agent did</h3><button class="ghost" id="replay">Replay</button></div>
         <ol class="steps" id="steps">${steps(trace)}</ol>
-        <p class="muted">${trace.steps.length} tool calls, ${trace.seconds}s, ${trace.turns} turns. Times are from the session log.</p>
+        <p class="muted">${trace.steps.length} tool calls, ${trace.seconds}s, ${trace.turns} turns. Times are from the tool server's call log.</p>
       </section>
     </div>
 
@@ -81,7 +82,8 @@ function renderDetail() {
         <p>${esc(rec.rationale)}</p>
         <h4>Wording it quoted</h4>
         <ul class="cites">${cites.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><span class="sec">${esc(c.section)}</span> "${esc(c.quote)}" <span class="tag">${c.ok ? 'found word for word' : esc(c.reason)}</span></li>`).join('')}</ul>
-        ${rec.flags?.length ? `<h4>Flags for a person</h4><ul class="flags">${rec.flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+        ${rec.flags?.length ? `<h4>Flags (these block)</h4><ul class="flags">${rec.flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+        ${rec.notes?.length ? `<h4>Notes for the adjuster (these don't block)</h4><ul class="notes">${rec.notes.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${rec.missing_documents?.length ? `<h4>Missing documents</h4><ul class="flags">${rec.missing_documents.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       </section>
 
@@ -90,7 +92,7 @@ function renderDetail() {
         <ul class="checks">${r.checks.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><span class="mark" aria-hidden="true">${c.ok ? '✓' : '✕'}</span><span><strong>${esc(c.label)}</strong><br>${esc(c.detail)}</span></li>`).join('')}</ul>
         <p class="verdict-line ${r.action}">${r.action === 'act' ? `Every check passed: ${r.actionLabel.toLowerCase()}.` : `${r.failed.length} check${r.failed.length > 1 ? 's' : ''} failed, so a person decides.`}</p>
         <h4>Answer key</h4>
-        <p class="key ${keyMatch ? 'ok' : 'bad'}">${keyMatch ? 'Agent matches the key.' : 'Agent differs from the key.'} Key: ${DECISION[k.decision]}${k.amount != null ? ' ' + money(k.amount) : ''}, ${k.route === 'act' ? 'can go ahead' : 'to an adjuster'} at $5,000. ${esc(k.why)}</p>
+        <p class="key ${keyMatch && laneMatch ? 'ok' : 'bad'}">${keyMatch ? 'Decision and amount match the key' : 'Decision or amount differs from the key'}; ${laneMatch ? 'so does the lane' : 'the lane does not'} at $5,000. Key: ${DECISION[k.decision]}${k.amount != null ? ' ' + money(k.amount) : ''}, ${k.route === 'act' ? 'can go ahead' : 'to an adjuster'} at $5,000. ${esc(k.why)}</p>
       </section>
     </div>
 
@@ -130,11 +132,12 @@ function renderEval() {
 }
 
 function select(id, scroll) {
-  selected = id;
-  history.replaceState(null, '', `#${id}`);
+  selected = items.some((x) => x.claim.id === id) ? id : items[0].claim.id;
+  history.replaceState(null, '', `#${selected}`);
   renderList();
   renderDetail();
-  if (scroll) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) { $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('detail').focus({ preventScroll: true }); }
+  else document.querySelector(`#list button[data-id="${selected}"]`)?.focus();
 }
 
 $('list').addEventListener('click', (e) => {
@@ -152,7 +155,9 @@ $('limit').addEventListener('input', (e) => {
   renderDetail();
 });
 
+window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== selected) select(location.hash.slice(1), true); });
 if (!items.some((x) => x.claim.id === selected)) selected = items[0].claim.id;
+if (location.hash && location.hash !== `#${selected}` && location.hash.startsWith('#CLM')) history.replaceState(null, '', `#${selected}`);
 renderList();
 renderDetail();
 renderEval();

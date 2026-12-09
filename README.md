@@ -9,11 +9,13 @@ An agent triages 12 made-up insurance claims. It reads each claim, the policy, t
 ## What's real and what's made up
 
 - Made up for this demo: the insurer, the people, the policies, the claims, the estimates and the policy wording (`site/data/`).
-- Written by hand before the run: the answer key (`site/data/answer_key.json`).
-- Real and recorded: the agent run in `site/data/run.json`. One `claude -p` session per claim, model `claude-opus-5-5`, high effort, through the Claude Code CLI with no built-in tools and only the `claims` MCP server. Tool calls and times come from the server's call log.
+- Written from the wording before the first run, by the Claude agent building the demo, and not changed since: the answer key (`site/data/answer_key.json`).
+- Real and recorded: the agent runs, `site/data/run.json` (run 2, shown on the page) and `site/data/run-1.json`. One `claude -p` session per claim, model `claude-opus-5-5`, high effort, through the Claude Code CLI with no built-in tools and only the `claims` MCP server. Tool calls and times come from the tool server's call log.
 - The page makes no model calls and needs no key. It replays the recorded run.
 
-Result of that run: 12 of 12 decisions and 12 of 12 amounts match the key. Code put 10 of 12 in the lane the key expects. The two misses are claims where the agent raised a soft flag, and any flag sends a claim to a person.
+Run 1: 12 of 12 decisions and amounts match the key, 10 of 12 lanes. The two lane misses were soft flags, and any flag sends a claim to a person. For run 2 the output got separate flags (block) and notes (don't block), and three claims' loss dates were moved one day so their weekdays match the text (run 1 used the old dates). Run 2: 12 of 12 on decisions, amounts and lanes. That is a tuned score; a fresh set of claims is the fair next test.
+
+Code does not judge coverage or exclusions. If the agent picked the wrong coverage, a payment under the limit could still go ahead.
 
 ## Layout
 
