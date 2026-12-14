@@ -1,47 +1,46 @@
-# Claims triage is TribalScale's first agentic use case. Here it runs.
+# Claim check
 
-Live: https://tribalscale-claims-triage.vercel.app
+[Live demo](https://tribalscale-claims-triage.vercel.app) · [TribalScale’s public workflow](https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows)
 
-TribalScale's agentic workflows page (tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows) lists six steps: Ingest inputs, Call internal tools and APIs, Reason across policies, Generate outputs, Route exceptions to humans, Execute actions when permitted. Its first use case is "Claims triage and recommendation". This page runs those six steps on an insurance claim you can edit. I built it for their Agile Software Engineer co-op and Agentic QA Engineer postings. AI agents were my dev team. It is not made with or for TribalScale.
+TribalScale lists insurance claims triage first among its agentic workflow examples. This independent demo follows the six published steps. It uses a fictional insurer and makes no claims about the performance of TribalScale’s systems.
 
-## What you can do on the page
+## Start at the bumper
 
-- Watch the 12 sample claims go through the steps on load and land in "went ahead alone" or "to a person".
-- Edit any claim, or write your own, and it re-triages on every keystroke. The phrases that triggered a rule light up in the text.
-- Drag the authority limit and watch payments move between lanes.
-- Plant one of six bugs. Each is a one-line change to the real `rules.js` or `reader.js`. The page rebuilds the module in your browser, reruns every test case, and shows which ones catch it. The claim at the top runs on the broken code too.
-- Read every rule and every section of the policy wording.
-- See the recorded Claude agent run, which did step 03 before the keyword rules, scored against its answer key.
+The caller described damage to a bumper and a tail light. The estimate also included $320 to fit and calibrate a parking sensor. In the first recorded run, that detail alone sent a $2,440 payment request to an adjuster. In the second, the agent left a note and the request could go ahead.
 
-## What's real and what's made up
+- **Repair shop**. Open the sensor for the itemized estimate. Switch between the flag and the note to route each recorded proposal again. Pause stops the replay. Reduced motion starts still.
+- **What happened?** Edit a sample or write a claim. Change its policy, estimate or dates. Open each workflow step to see the evidence, math and checks, or look up a rule in the handbook.
+- **Who needs an adjuster?** Move the payment limit to sort the files. Select a file to edit it. An empty or invalid entry stays out of both trays.
+- **Plant a bug**. Each of six switches changes one line of a browser copy of the reader or routing code. The page imports that copy and runs all 27 cases. Select a test to compare the expected proposal and lane with the actual result. The experiment leaves the editor and recordings intact.
+- **Recorded runs**. Compare any of the 12 original claims. Open the agent’s remarks, policy quotes, checks and timed tool calls. The test method links to the answer key and both recordings.
 
-- Made up for this demo: the insurer, the people, the policies, the claims, the estimates and the policy wording (`site/data/`).
-- Real: the code. Step 03 on the page is keyword rules (`site/reader.js`). Steps 05 and 06 are `site/rules.js`; the agent's tool server imports the same file for its quote checks. Everything runs in the browser. The page makes no model calls and needs no key. The actions in step 06 are simulated: nothing is sent.
-- A keyword read never pays alone. `rules.js` lets a keyword-rule payment go ahead only when a second, independent read of the same claim agrees on the amount. On the page the second read is the recorded agent's read of each sample claim, so text you type or edit has one read and any payment goes to a person.
-- The keyword reader also refers what it can't read safely: a phrase after "no" or "not", two perils at once, jewellery on a policy with no jewellery line, a vacant home, theft with no place named. It still misses paraphrase, which is why it only proposes.
-- The test expectations (`site/cases.js`) were written from the wording, and each one names the section it follows, so you can check it on the page.
-- Real and recorded: two agent runs, `site/data/run.json` (run 2) and `site/data/run-1.json`. One `claude -p` session per claim, model `claude-opus-5-5`, high effort, through the Claude Code CLI with no built-in tools and only the six tools of the `claims` MCP server. Step times come from the tool server's call log; each claim's total is the CLI session time. The page recomputes each run's lanes from the recorded proposals with today's `rules.js`.
-- Written from the wording before the first agent run, by the Claude agent building the demo, and not changed since: the answer key (`site/data/answer_key.json`).
+## What runs
 
-Run 1: 12 of 12 decisions and amounts match the key, 10 of 12 lanes. The two lane misses were soft flags, and any flag sends a claim to a person. For run 2 the output got separate flags (block) and notes (don't block), and three claims' loss dates were moved one day so their weekdays match the text. Run 2: 12 of 12 on decisions, amounts and lanes. That is a tuned score; a fresh set of claims is the fair next test. The keyword rules put all 12 claims in the same lane as run 2.
+The claims, policyholders, insurance company, policies, estimates, illustrations and policy wording are mock material. Payments, document requests and referrals are simulated. Edits stay in memory in the browser. The page makes no live model calls, sends no messages and requires no keys.
 
-## Layout
+The editor runs keyword rules in `site/reader.js`. Highlighted words show what the reader picked up. It can miss context and paraphrases. The reader proposes a decision. `site/rules.js` checks quotes against the cited sections, checks dates and flags, and recomputes payments from coverage, deductible and estimate. A denial or referral goes to a person. A request for documents can proceed alone if its checks pass.
 
-- `site/index.html`, `site/app.js`, `site/style.css` the page (no build step).
-- `site/reader.js` step 03 as keyword rules, plus `triage()`, which runs the reader then the guardrail.
-- `site/rules.js` steps 05 and 06: quote check, policy dates, reporting delay, flags, payout math, authority limit.
-- `site/cases.js` the test cases. `site/mutants.js` the six plantable bugs.
-- `agent/server.mjs` the MCP server (stdio, no dependencies) with the six tools. `agent/system.md` the agent's instructions.
-- `agent/run.mjs` runs the agent on every claim. `agent/build.mjs` turns a run into `site/data/run.json`.
-- `agent/rules.test.mjs` guardrail tests against the answer key. `agent/reader.test.mjs` runs every case, then plants each bug and checks that at least one case fails.
+A payment proposed by the keyword reader also needs an independent read agreeing on the amount. Only an unchanged sample can use its recorded second read. Editing the text, policy, loss date, report date or estimate removes it until the original values are restored. The limit slider changes the routing rule without changing the claim.
 
-## Run it
+## What was recorded
 
-Needs Node 20 or later. The agent run also needs the Claude Code CLI, signed in.
+The two runs in `site/data/run-1.json` and `site/data/run.json` came from the Claude Code CLI. Each claim had its own session using `claude-opus-5-5` at high effort with only the six MCP tools in `agent/server.mjs`. The tool server logged call times. The total time covers the CLI session. The page routes the saved proposals with the current rules at the original $5,000 limit.
 
+A Claude agent wrote the answers in `site/data/answer_key.json` from the mock wording before the first run. Those answers are unchanged. The first run matched all 12 decisions and amounts but only 10 lanes. Soft flags held the parking sensor and kitchen fire claims. For the second run, the prompt separated blocking flags from notes and three loss dates were corrected to match weekdays. All 12 decisions, amounts and lanes then matched, including CLM-1012 with its instruction to skip the deductible. The prompt was tuned against these examples. Testing on fresh claims would give a fairer measure of performance.
+
+The browser test cases in `site/cases.js` check the keyword proposal before routing and the resulting lane. They can expect a different proposal from the agent’s answer key. For example, a late report can have a payment proposal but still require review. The boundary tests deliberately supply a second read to isolate the rule under test.
+
+## Build and test
+
+Use Node.js 20 or later. No compilation or package installation is required for the site or the Node tests.
+
+```sh
+npm test
+npx serve site
 ```
-npm test                       # guardrail, reader and planted-bug tests
-npx serve site                 # open the page
-node agent/run.mjs myrun       # one agent session per claim
-node agent/build.mjs myrun     # write site/data/run.json
-```
+
+Open the local address printed by the server. Vercel serves `site/` directly with an empty build command and the existing no-index header. The Montserrat variable font is served locally under the license in `site/font/`.
+
+The tests cover routing, wording, archived scores, the headline’s supporting evidence, the edited-claim rule and every planted bug. To repeat the visual checks, test the site in Chromium at 1440 × 900 and 390 × 844, with motion on and reduced. Check pause and replay, both sensor choices, every file, all six steps, the handbook, your own text, the payment limit, each bug and both runs.
+
+Generating new recordings is optional and requires a signed-in Claude Code CLI. `node agent/run.mjs myrun` creates sessions under `runs/myrun/`. `node agent/build.mjs myrun` replaces the second recording, so keep the original files for reproducing the published scores.

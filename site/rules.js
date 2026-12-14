@@ -10,6 +10,17 @@ export function sectionById(wording, id) {
   return wording.sections.find((s) => s.id === id) || null;
 }
 
+// Word boundaries also protect numeric amounts, e.g. "$2" inside "$2,500".
+const words = new Intl.Segmenter('en-CA', { granularity: 'word' });
+function containsWholeQuote(text, quote) {
+  const parts = words.segment(text);
+  for (let start = text.indexOf(quote); start >= 0; start = text.indexOf(quote, start + 1)) {
+    const end = start + quote.length;
+    if (parts.containing(start).index === start && (end === text.length || parts.containing(end).index === end)) return true;
+  }
+  return false;
+}
+
 // Every quote must appear word for word in the section it cites.
 export function verifyCites(cites, wording) {
   return (cites || []).map((c) => {
@@ -17,7 +28,7 @@ export function verifyCites(cites, wording) {
     if (!sec) return { ...c, ok: false, reason: `no section ${c.section}` };
     const q = norm(c.quote);
     if (q.length < 12) return { ...c, ok: false, reason: 'quote is too short to check' };
-    return norm(sec.text).includes(q) ? { ...c, ok: true } : { ...c, ok: false, reason: `not found word for word in ${c.section}` };
+    return containsWholeQuote(norm(sec.text), q) ? { ...c, ok: true } : { ...c, ok: false, reason: `not found word for word in ${c.section}` };
   });
 }
 

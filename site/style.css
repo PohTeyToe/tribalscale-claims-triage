@@ -41,6 +41,7 @@ header {height:84px; display:flex; align-items:center; border-bottom:1px solid v
 header a {text-decoration:none}
 .brand {display:flex; align-items:center; font-size:23px; font-weight:710; letter-spacing:-.055em; gap:11px; margin-right:auto}
 .brand svg {width:36px}
+#menu {display:none}
 nav {display:flex; gap:36px; letter-spacing:.08em}
 nav a {padding:14px 0}
 nav a:hover {text-decoration:underline}
@@ -95,10 +96,11 @@ textarea {position:relative; background:transparent}
 #backdrop {position:absolute; inset:0; margin:0; pointer-events:none; color:transparent; scrollbar-width:none}
 mark {background:var(--yellow); color:inherit}
 mark.alert {background:#ffb094}
-.fields {display:grid; gap:14px; margin-top:14px; grid-template-columns:repeat(2,minmax(0,1fr))}
+.fields {display:grid; gap:14px; margin:0 0 16px; grid-template-columns:repeat(3,minmax(0,1fr))}
+.fields label:first-child {grid-column:span 3}
 .act,.pass {background:var(--mint); color:var(--green)}
 .adjuster,.fail {background:var(--pink); color:var(--red)}
-#result {padding:26px; margin-bottom:28px; border:1px solid; border-radius:6px; overflow-wrap:anywhere}
+#result {display:flow-root; padding:26px; margin-bottom:28px; border:1px solid; border-radius:6px; overflow-wrap:anywhere}
 #result .eyebrow:before {display:none}
 #result h3, article h3 {margin:12px 0}
 #result p:last-child {color:var(--ink)}
@@ -144,8 +146,8 @@ pre {white-space:pre-wrap; font-size:14px}
 #cases {display:grid; grid-template-columns:repeat(9,1fr); gap:6px; margin:22px 0}
 #cases button {padding:0; font-size:21px; border:1px solid}
 #cases button:hover,#cases [aria-pressed=true] {outline:2px solid var(--ink); outline-offset:1px}
-#test h4 {margin-bottom:8px}
-#test details {margin-top:16px}
+#test h4 {overflow-wrap:anywhere; margin-bottom:8px}
+#test details {clear:both; margin-top:16px}
 .pick-run select {max-width:340px; margin:0}
 article {position:relative; background:#fffefa}
 article h3 {font-size:clamp(21px,1.7vw,26px)}
@@ -159,22 +161,41 @@ li {margin:10px 0}
 #method-text h3 {margin-bottom:14px}
 footer {background:var(--ink); color:white; padding:30px 0}
 footer .spread>a {white-space:nowrap}
+
+#sensor {padding:.42em .65em; min-height:0; font-size:clamp(14px,1.38vw,20px); color:var(--green); background:var(--wash); border:2px solid; box-shadow:0 3px 0 currentColor}
+.hold #sensor {color:var(--red)}
+#sensor:hover {background:var(--paper)}
+#estimate-sheet h3 {margin-top:10px}
+#items {margin:24px 0}
+#items .spread {padding:12px 6px; border-bottom:1px dashed var(--rule)}
+#items .highlight {background:var(--yellow)}
+#items .spread:last-child {border:0; font-weight:750}
+.sketch {float:right; width:88px; height:80px; transform:rotate(6deg); margin:0 0 6px 8px}
+#text {height:192px}
+#try {margin:8px 0 12px}
+.adjust {margin-top:10px}
+.leader {position:absolute; inset:0; width:100%; fill:none; stroke:var(--signal); stroke-width:5px; stroke-dasharray:9 7; animation:trace 1s linear infinite}
+@keyframes trace {to{stroke-dashoffset:-32}}
+#compact {display:none}
+
 @media(max-width:1080px) {
   .wrap {width:93%}
   .console {gap:12px}
   .choice button {font-size:14px; padding:10px}
   .desk {gap:24px}
-  .fields {gap:10px}
   .bench {gap:22px}
   .pick-run select {max-width:290px}
+  .fields {gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
+  h1 {font-size:4.14vw}
 }
+
 @media(max-width:880px) {
-  header {height:68px}
   nav {display:none}
   .wrap {width:90%}
   h1 {margin:15px 0 26px}
   .bay {aspect-ratio:auto; padding-bottom:22px; background:linear-gradient(#bdd4e5 20%,#deebf5 70%)}
-  .drawing {width:157.65%}
+  .drawing {width:157.65%; margin-bottom:1%}
   .drawing img {mask-image:linear-gradient(#000 89%,transparent)}
   .slip {position:relative; left:0; width:87%; margin-inline:auto; transform:rotate(1deg); padding:16px 22px; font-size:16px}
   .slip .eyebrow {font-size:11px; padding-bottom:9px; margin-bottom:6px}
@@ -196,16 +217,24 @@ footer .spread>a {white-space:nowrap}
   #bugs {grid-template-columns:1fr 1fr}
   #bugs button {font-size:14px; padding:10px}
   .pick-run select {max-width:none}
+  header {flex-wrap:wrap; height:auto; min-height:68px; padding-block:10px; gap:8px}
+  #menu {display:block; font-size:20px; min-width:44px; padding:4px}
+  #pages.show {display:grid; order:1; flex-basis:100%; gap:4px; text-align:center; border-top:1px solid var(--rule)}
+  h1 {font-size:clamp(31px,6.6vw,50px)}
+  #sensor {font-size:clamp(12px,2.5vw,18px); min-height:34px; padding:3px 6px; top:80%}
+  #sensor:after {height:6.2vw}
+  .context {text-align:center; flex-wrap:wrap; gap:4px 9px}
+  .context span {padding-left:9px}
+  .sketch {width:65px; height:58px}
+  #text {height:211px}
+  .desk {gap:14px}
+  .leader {display:none}
+  #compact:not(:empty) {display:block; margin:8px 0; padding:8px 10px; border-radius:3px; font-size:14px; font-weight:650}
 }
+
 @media(max-width:570px) {
   .wrap {width:92%}
   .primary {padding:0 12px; letter-spacing:.06em; font-size:11px; gap:8px}
-  .brand {font-size:19px; gap:5px}
-  .brand svg {width:31px}
-  header {gap:12px}
-  #shop {padding:22px 0}
-  .context {font-size:12px; gap:10px}
-  .context span {padding-left:10px}
   .source:before {display:none}
   h1 {margin:14px 0 20px}
   h2 {font-size:34px}
@@ -218,9 +247,7 @@ footer .spread>a {white-space:nowrap}
   #editor .folder .spread {flex-direction:row; align-items:center}
   .folder,.board,article {padding:16px}
   #lab-hint {margin-top:16px}
-  .folder,.fields {gap:10px}
   input[type=date] {padding:10px 4px; font-size:15px}
-  #result {padding:20px}
   #trays {grid-template-columns:minmax(0,1fr)}
   .bench {margin-top:20px}
   #bugs {gap:8px}
@@ -229,70 +256,18 @@ footer .spread>a {white-space:nowrap}
   #featured {flex-direction:column}
   footer .spread {align-items:start; flex-direction:column}
   .eyebrow {font-size:11px}
-}
-@media(prefers-reduced-motion:reduce) {
-  *,*:before,*:after {animation:none!important; transition:none!important}
-}
-
-#menu {display:none}
-
-#sensor {padding:.42em .65em; min-height:0; font-size:clamp(14px,1.38vw,20px); color:var(--green); background:var(--wash); border:2px solid; box-shadow:0 3px 0 currentColor}
-.hold #sensor {color:var(--red)}
-#sensor:hover {background:var(--paper)}
-#estimate-sheet h3 {margin-top:10px}
-#items {margin:24px 0}
-#items .spread {padding:12px 6px; border-bottom:1px dashed var(--rule)}
-#items .spread:nth-last-child(2) {background:var(--yellow)}
-#items .spread:last-child {border:0; font-weight:750}
-.sketch {float:right; width:88px; height:80px; transform:rotate(6deg); margin:0 0 6px 8px}
-#result {display:flow-root}
-#test details {clear:both}
-#test h4 {overflow-wrap:anywhere}
-#text {height:192px}
-#try {margin:8px 0 12px}
-.adjust {margin-top:10px}
-.fields {margin:0 0 16px}
-.fields label:first-child {grid-column:span 2}
-#editor .workflow .source {margin-bottom:4px}
-@media(min-width:881px){
-  .adjust .fields {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .fields label:first-child {grid-column:span 3}
-}
-@media(max-width:1080px){
-  .adjust .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
-  h1 {font-size:4.14vw}
-}
-@media(max-width:880px) {
-  header {position:relative; gap:8px}
-  #menu {display:block; font-size:20px; min-width:44px; padding:4px}
-  #pages.show {display:grid; gap:4px; text-align:center; position:absolute; z-index:3; inset:100% 0 auto; background:var(--paper); box-shadow:0 8px 18px #16233330; border-bottom:2px solid}
-  h1 {font-size:clamp(31px,6.6vw,50px)}
-  .drawing {margin-bottom:1%}
-  #sensor {font-size:clamp(12px,2.5vw,18px); min-height:34px; padding:3px 6px; top:80%}
-  #sensor:after {height:6.2vw}
-  .context {text-align:center; flex-wrap:wrap; gap:4px 9px}
-  .context span {padding-left:9px}
-  .sketch {width:65px; height:58px}
-  #text {height:211px}
-  .desk {gap:14px}
-}
-@media(max-width:570px) {
   .context {font-size:11px}
   .context span:first-of-type {order:2; padding:0; width:100%; border:none}
-  .brand {font-size:18px}
+  .brand {font-size:18px; gap:5px}
   .brand svg {width:27px}
   h1 {font-size:clamp(28px,7.9vw,39px)}
-  #shop {padding-top:16px}
+  #shop {padding:16px 0 22px}
   #start {padding-inline:9px}
   #sensor {left:47%; font-size:12px}
-  #result {font-size:14px}
+  #result {padding:20px; font-size:14px}
   .console {gap:8px; padding-top:16px}
 }
-.leader {position:absolute; inset:0; width:100%; fill:none; stroke:var(--signal); stroke-width:5px; stroke-dasharray:9 7; filter:drop-shadow(0 0 2px white); animation:trace 1s linear infinite}
-@keyframes trace {to{stroke-dashoffset:-32}}
-#compact {display:none}
-@media(max-width:880px){
-  .leader {display:none}
-  #compact:not(:empty) {display:block; margin:8px 0; padding:8px 10px; border-radius:3px; font-size:14px; font-weight:650}
+
+@media(prefers-reduced-motion:reduce) {
+  *,*:before,*:after {animation:none!important; transition:none!important}
 }

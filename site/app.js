@@ -19,7 +19,7 @@ function setupShop(data, scores, compare) {
   const estimate = data.estimates[repairId];
   $('sheet-title').textContent = estimate.vendor;
   $('items').innerHTML = [...estimate.lines, ['Total', calc.total]].map(([name, amount]) =>
-    `<p class="spread"><span>${esc(name)}</span> <b>${money(amount)}</b></p>`).join('');
+    `<p class="spread ${name.includes('parking sensor') ? 'highlight' : ''}"><span>${esc(name)}</span> <b>${money(amount)}</b></p>`).join('');
   $('sensor').onclick = () => { play(false); $('estimate-sheet').showModal(); };
 
   let index = 0;

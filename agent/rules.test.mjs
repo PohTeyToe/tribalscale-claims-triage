@@ -46,3 +46,14 @@ test('quotes must be word for word', () => {
   assert.equal(verifyCites([{ section: 'H2.2', quote: 'We do not cover slow leaks of any kind' }], wording)[0].ok, false);
   assert.equal(verifyCites([{ section: 'Z9.9', quote: 'anything at all goes here' }], wording)[0].ok, false);
 });
+
+test('a real substring is insufficient if it truncates a word or dollar amount', () => {
+  const cites = [
+    { section: 'G1.5', quote: 'We pay the amount of the loss above the deduct' },
+    { section: 'G1.5', quote: 'oss above the deductible' },
+    { section: 'H3.1', quote: 'Theft of jewellery is limited to $2' },
+    { section: 'H3.1', quote: 'Theft of jewellery is limited to $2,500' },
+    { section: 'G1.5', quote: 'the loss above the deductible' },
+  ];
+  assert.deepEqual(verifyCites(cites, wording).map(c => c.ok), [false, false, false, true, true]);
+});
