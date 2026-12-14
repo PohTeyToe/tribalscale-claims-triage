@@ -43,6 +43,7 @@ test('suppress the headline if the amount, sensor explanation or sole cause no l
     d => { d.estimates[repairId].lines.pop(); },
     d => { d.run.claims[repairId].recommendation.notes = []; },
     d => { d.first.claims[repairId].recommendation.flags.push('Another issue'); },
+    d => { d.first.claims[repairId].recommendation.flags = [null]; },
     d => { d.claims.find(c => c.id === repairId).reported_date = '2027-05-01'; },
     d => { d.run.claims[repairId].recommendation.amount++; },
     d => { delete d.first.claims[repairId]; },

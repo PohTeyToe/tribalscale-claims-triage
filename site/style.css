@@ -15,7 +15,7 @@
 body {margin:0; color:var(--ink); background:var(--paper); font:500 16px/1.5 Montserrat,Arial,sans-serif}
 h1,h2,h3,h4,p,blockquote,ol {margin:0}
 h1,h2,h3 {font-weight:490; line-height:1.09; letter-spacing:-.05em; text-wrap:balance}
-h1 {font-size:clamp(29px,3.12vw,46px); text-align:center; margin:16px 0 38px}
+h1 {font-size:clamp(29px,3.65vw,54px); text-align:center; margin:12px 0 20px}
 h1 strong {font-weight:700; position:relative; white-space:nowrap; display:inline-block}
 h1 strong:after {content:""; position:absolute; inset:60% -3% 0; background:var(--yellow); z-index:-1; transform:rotate(-2deg)}
 h2 {font-size:clamp(38px,4vw,62px); margin:14px 0 24px}
@@ -45,13 +45,22 @@ header a {text-decoration:none}
 nav {display:flex; gap:36px; letter-spacing:.08em}
 nav a {padding:14px 0}
 nav a:hover {text-decoration:underline}
-#shop {padding:36px 0 42px}
+#shop {padding:24px 0 34px; --signal:var(--green); --wash:var(--mint)}
 .context {display:flex; align-items:center; justify-content:center; gap:16px; font-size:14px}
 .context span {border-left:1px solid #b4b4b4; padding-left:16px}
 .source {font-weight:600; text-decoration:none}
 .source:hover {text-decoration:underline}
-.bay {--signal:var(--green); --wash:var(--mint); position:relative; aspect-ratio:1340/520; border-radius:10px; background:#b6cddd; isolation:isolate; overflow:hidden}
-.bay.hold {--signal:var(--red); --wash:var(--pink)}
+#journey {display:grid; grid-template-columns:repeat(6,1fr); list-style:none; padding:0; margin:0 0 18px; counter-reset:stage; gap:6px}
+#journey li {display:flex; align-items:center; position:relative; gap:10px; margin:0; padding:7px 10px; border-radius:5px; font-size:clamp(12px,1vw,14px); line-height:1.25; font-weight:570; letter-spacing:-.015em; text-wrap:balance}
+#journey li:before {counter-increment:stage; content:counter(stage,decimal-leading-zero); border:1px solid; border-radius:50%; width:29px; flex-shrink:0; font-size:12px; font-weight:700; text-align:center; line-height:29px}
+#journey li+li:after {content:""; position:absolute; left:-4px; height:55%; border-left:1px solid var(--rule)}
+#journey .passed:before {background:var(--yellow)}
+#journey .current {background:var(--yellow)}
+#journey .current:before {color:white; background:var(--ink); border-color:var(--ink)}
+#journey :nth-last-child(-n+2).current {background:var(--wash); color:var(--signal)}
+#journey :nth-last-child(-n+2).current:before {background:var(--signal); color:white; border-color:var(--signal)}
+.bay {position:relative; aspect-ratio:1340/520; border-radius:10px; background:#b6cddd; isolation:isolate; overflow:hidden}
+#shop.hold {--signal:var(--red); --wash:var(--pink)}
 .drawing,.drawing img {display:block; width:100%; position:relative}
 .target {position:absolute; top:65%; left:47.76%; width:4%; aspect-ratio:1; border:3px solid var(--signal); box-shadow:0 0 0 3px white; border-radius:50%; transform:translate(-50%,-50%); background:color-mix(in srgb,var(--signal) 18%,transparent)}
 .target:before {content:""; position:absolute; inset:-4px; border-radius:50%; border:5px solid var(--signal); animation:pulse 1.7s ease-out infinite}
@@ -62,13 +71,23 @@ nav a:hover {text-decoration:underline}
 .slip .eyebrow {font-size:.61em; font-weight:750; border-bottom:2px solid; padding-bottom:1.15em; margin-bottom:1em}
 .spread.eyebrow:before {display:none}
 #bill {font-variant-numeric:tabular-nums; line-height:1.82}
-#bill .spread:last-child {font-size:1.2em; font-weight:600; letter-spacing:-.035em; padding-top:.38em; border-top:2px dashed #aeb2b1; margin-top:.4em}
+#bill .spread:last-child b {font-size:1.2em}
+#bill .spread:last-child {font-weight:600; letter-spacing:-.035em; padding-top:.38em; border-top:2px dashed #aeb2b1; margin-top:.4em}
 .stamp {border:3px solid; box-shadow:inset 0 0 0 3px #fffefa,inset 0 0 0 4px currentColor; color:var(--signal); background:var(--wash); transform:rotate(-5deg); text-transform:uppercase; text-align:center; padding:.55em .1em; border-radius:5px; font-weight:820; letter-spacing:.07em; font-size:1.08em; margin:1em auto .1em}
 #pause {position:absolute; inset:auto auto 16px 16px; display:flex; align-items:center; gap:9px; font-size:13px; border:1px solid #3d4a5666; background:#fffef9eb}
 #pause:before {content:""; border-inline:3px solid; width:4px; height:12px}
 .paused #pause:before {width:0; height:0; border:6px solid transparent; border-left:10px solid; border-right:none}
-.paused .target:before,.paused .leader {animation-play-state:paused}
-.console,.pick-run {display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 0}
+#shop.paused .target:before,#shop.paused .leader,#shop.paused .land {animation-play-state:paused}
+.paused .target:before {visibility:hidden}
+#bill .lit {background:var(--yellow); box-shadow:5px 0 var(--yellow),-5px 0 var(--yellow)}
+.stamp.land {animation:stamp-note .32s ease-out}
+.hold .stamp.land {animation-name:stamp-flag}
+@keyframes stamp-flag {from {scale:.88; opacity:.25} 70% {scale:1} 85% {scale:.97}}
+@keyframes stamp-note {from {scale:.88; opacity:.25} 70% {scale:1} 85% {scale:.97}}
+.console small {display:block; margin-top:2px; font-size:12px; font-weight:530}
+.console button {text-align:left; padding-block:6px}
+.console .choice svg {width:24px}
+.console,.pick-run {display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 0}
 .console p {font-size:clamp(14px,1.18vw,18px); letter-spacing:-.035em; font-weight:550}
 .console a {font-size:15px; white-space:nowrap}
 .choice {display:flex; border:1px solid var(--ink); border-radius:5px; background:var(--paper); padding:4px; gap:5px}
@@ -188,20 +207,24 @@ footer .spread>a {white-space:nowrap}
   .pick-run select {max-width:290px}
   .fields {gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
   .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
-  h1 {font-size:3.14vw}
+  h1 {font-size:3.45vw}
+  #journey li {padding:5px; gap:6px}
+  #journey li:before {width:23px; line-height:23px; font-size:11px}
 }
 
 @media(max-width:880px) {
   nav {display:none}
   .wrap {width:90%}
-  h1 {margin:15px 0 26px}
+  #journey {grid-template-columns:repeat(3,1fr); margin-bottom:14px}
+  #journey :nth-child(4):after {display:none}
+  h1 {margin:15px 0 20px}
   .bay {aspect-ratio:auto; padding-bottom:22px; background:linear-gradient(#bdd4e5 20%,#deebf5 70%)}
   .drawing {width:157.65%; margin-bottom:1%}
   .drawing img {mask-image:linear-gradient(#000 89%,transparent)}
   .slip {position:relative; left:0; width:87%; margin-inline:auto; transform:rotate(1deg); padding:16px 22px; font-size:16px}
   .slip .eyebrow {font-size:11px; padding-bottom:9px; margin-bottom:6px}
   #bill {line-height:1.6}
-  .stamp {margin-top:10px; padding:8px; font-size:17px; transform:rotate(-3deg)}
+  .stamp {margin-top:12px; padding:7px; font-size:17px; transform:rotate(-2deg)}
   #pause {inset:9px auto auto 9px; padding:7px 11px; min-height:38px; font-size:12px}
   .console,.pick-run {flex-direction:column; align-items:center; text-align:center}
   .console {padding:20px 0 0}
@@ -237,11 +260,16 @@ footer .spread>a {white-space:nowrap}
   .wrap {width:92%}
   .primary {padding:0 12px; letter-spacing:.06em; font-size:11px; gap:8px}
   .source:before {display:none}
-  h1 {margin:12px 0 14px}
+  h1 {margin:9px 0 10px}
   h2 {font-size:34px}
   .target {border-width:2px; box-shadow:0 0 0 2px white}
-  .slip {padding:13px 18px; font-size:15px}
-  .console p {font-size:14px}
+  .slip {padding:11px 18px; font-size:14px}
+  .slip .eyebrow {margin-bottom:4px; padding-bottom:6px}
+  #bill {line-height:1.45}
+  #bill .spread:last-child {margin-top:.25em; padding-top:.2em}
+  #bill .spread:last-child b {font-size:1.12em}
+  .stamp {padding:5px; font-size:16px}
+  .bay {padding-bottom:18px}
   .choice {width:100%}
   .choice button {flex:1; padding:10px 6px; font-size:15px}
   #editor .spread,#lab .spread {align-items:start; flex-direction:column; gap:0}
@@ -257,18 +285,27 @@ footer .spread>a {white-space:nowrap}
   #featured {flex-direction:column}
   footer .spread {align-items:start; flex-direction:column}
   .eyebrow {font-size:11px}
-  .context {font-size:11px}
-  .context span:first-of-type {order:2; padding:0; width:100%; border:none}
+  #journey {grid-template-columns:repeat(2,1fr); gap:3px 6px; margin-bottom:10px}
+  #journey li {font-size:12px; padding:2px 4px; min-height:34px}
+  #journey li:nth-child(odd):after {display:none}
+  #journey li:nth-child(even):after {display:block}
+  .context {font-size:12px}
   .brand {font-size:18px; gap:5px}
   .brand svg {width:27px}
-  h1 {font-size:clamp(26px,7.1vw,38px)}
-  #shop {padding:16px 0 22px}
+  h1 {font-size:clamp(22px,6.8vw,37px)}
+  #shop {padding:12px 0 22px}
   #start {padding-inline:9px}
-  #sensor {left:47%; font-size:12px}
+  #sensor {left:46%; font-size:12px}
   #result {padding:20px; font-size:14px}
-  .console {gap:8px; padding-top:16px}
+  .console {display:grid; grid-template-columns:1fr auto; gap:5px 8px; text-align:left; padding-top:8px}
+  .console .choice {grid-column:span 2; grid-row:1}
+  .console button {padding:6px}
+  .console p {font-size:13px; line-height:1.3; text-wrap:balance}
+  .console a {font-size:13px; padding:10px 0}
+  header {min-height:62px; padding-block:7px}
 }
 
 @media(prefers-reduced-motion:reduce) {
+  #pause {display:none}
   *,*:before,*:after {animation:none!important; transition:none!important}
 }

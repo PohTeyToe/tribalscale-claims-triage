@@ -1,6 +1,6 @@
 import { $, esc, money, reduce } from './ui.js';
 import { scoreRun, sensorStory, repairId, replay } from './model.js';
-import { setupEditor } from './editor.js';
+import { setupEditor, routingStep, steps } from './editor.js';
 import { setupLab } from './lab.js';
 import { setupArchive } from './archive.js';
 
@@ -12,48 +12,86 @@ function setupShop(data, scores, compare) {
     return;
   }
   const { sensor, calc } = story;
-  $('headline').innerHTML = `A ${money(sensor)} sensor flag sent a <strong>${money(calc.amount)}</strong> payment request for review.`;
+  const fork = steps.findIndex(([title]) => title === routingStep);
+  $('headline').innerHTML = `One <strong>${money(calc.amount)}</strong> request took two routes at step ${fork + 1}.`;
+  $('journey').innerHTML = steps.map(([title]) => `<li>${title}</li>`).join('');
   $('bill').innerHTML = `<div class="spread">Repairs <b>${money(calc.total)}</b></div>
     <div class="spread">Deductible <b>−${money(calc.deductible)}</b></div>
-    <div class="spread">Proposed <b>${money(calc.amount)}</b></div>`;
+    <div class="spread">Proposed payment <b>${money(calc.amount)}</b></div>`;
   const estimate = data.estimates[repairId];
   $('sheet-title').textContent = estimate.vendor;
   $('items').innerHTML = [...estimate.lines, ['Total', calc.total]].map(([name, amount]) =>
     `<p class="spread ${name.includes('parking sensor') ? 'highlight' : ''}"><span>${esc(name)}</span> <b>${money(amount)}</b></p>`).join('');
-  $('sensor').onclick = () => { play(false); $('estimate-sheet').showModal(); };
+  const buttons = [$('flag'), $('note')];
+  const stages = [...$('journey').children];
+  const status = action => action === 'adjuster' ? 'With adjuster' : 'Request ready';
+  const runs = [data['run-1'], data.run];
+  buttons.forEach((button, i) => {
+    button.querySelector('small').textContent = status(scores[i].rows.find(r => r.id === repairId).routed.action);
+    button.onclick = () => { stop(); showRun(i); };
+  });
 
-  let index = 0;
+  function light(step) {
+    stages.forEach((stage, i) => {
+      stage.classList.toggle('current', i === step);
+      stage.classList.toggle('passed', i < step);
+    });
+    [...$('bill').children].forEach((row, i) => row.classList.toggle('lit', i + 1 === step));
+  }
+
+  function showRun(i, stage) {
+    const { action } = replay(data, runs[i], repairId);
+    const hold = action === 'adjuster';
+    $('shop').classList.toggle('hold', hold);
+    $('run').textContent = scores[i].label;
+    $('sensor').textContent = (hold ? '⚑ Flag' : '✎ Note') + ' · ' + money(sensor) + ' sensor ＋';
+    $('stamp').textContent = status(action);
+    buttons.forEach((button, j) => button.setAttribute('aria-pressed', i === j));
+    light(stage ?? (hold ? fork : stages.length - 1));
+  }
+
+  // Replay the common steps once, then show the two outcomes at the routing step.
+  // These intervals pace the illustration. The archive shows the recorded timings.
+  const frames = [
+    ...stages.slice(0, fork).map((_, i) => () => light(i)),
+    () => { light(fork); $('stamp').classList.add('land'); },
+    () => showRun(1, fork),
+    () => light(stages.length - 1),
+  ];
+  let next = 0;
   let timer;
-  const render = () => {
-    const hold = replay(data, index ? data.run : data['run-1'], repairId).action === 'adjuster';
-    $('bay').classList.toggle('hold', hold);
-    $('run').textContent = scores[index].label;
-    $('sensor').textContent = (hold ? '⚑ ' : '✓ ') + 'Sensor · ' + money(sensor) + ' ＋';
-    $('stamp').textContent = hold ? 'With adjuster' : 'Request ready';
-    if (!reduce.matches) {
-      $('stamp').animate([{ transform: 'rotate(-13deg) scale(1.18)', opacity: .12 },
-        { transform: getComputedStyle($('stamp')).transform, opacity: 1 }], { duration: 340 });
+  function advance() {
+    frames[next++]();
+    if (next === frames.length) {
+      stop();
+      return;
     }
-    $('flag').setAttribute('aria-pressed', hold);
-    $('note').setAttribute('aria-pressed', !hold);
-  };
-  function play(on, replayRuns = false) {
-    if (!on) $('stamp').getAnimations().forEach(a => a.finish());
-    clearInterval(timer);
+    timer = setTimeout(advance, next === fork + 1 ? 2300 : 550);
+  }
+  function pause() {
+    clearTimeout(timer);
     timer = null;
-    document.body.classList.toggle('paused', !on);
-    $('pause').textContent = on ? 'Pause' : 'Play';
-    if (on && replayRuns) timer = setInterval(() => { index = 1 - index; render(); }, 3400);
+    $('shop').classList.add('paused');
+    $('pause').textContent = 'Resume';
   }
-  // Animate the sensor on load. Switch proposals only on a choice or explicit Play.
-  $('pause').onclick = () => play(document.body.classList.contains('paused'), true);
-  for (const [i, id] of ['flag', 'note'].entries()) {
-    $(id).onclick = () => { play(false); index = i; render(); };
+  function stop() {
+    pause();
+    next = 0;
+    $('stamp').classList.remove('land');
+    $('pause').textContent = 'Replay';
   }
+  function play() {
+    if (!next) showRun(0);
+    $('shop').classList.remove('paused');
+    $('pause').textContent = 'Pause';
+    advance();
+  }
+  $('pause').onclick = () => timer ? pause() : play();
+  $('sensor').onclick = () => { if (timer) pause(); $('estimate-sheet').showModal(); };
   $('evidence').onclick = () => compare(repairId);
-  reduce.onchange = () => play(false);
-  render();
-  play(!reduce.matches);
+  reduce.onchange = () => { stop(); showRun(0); };
+  if (reduce.matches) { stop(); showRun(0); }
+  else play();
 }
 
 function setupMenu() {

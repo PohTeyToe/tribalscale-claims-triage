@@ -21,8 +21,9 @@
 <noscript>Turn on JavaScript to run the claim checks in your browser.</noscript>
 <main hidden>
   <section class="wrap" id="shop" aria-labelledby="headline">
-    <div class="context"><a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale ↗</a> <span>Claims triage and recommendation</span> <span>Mock claim</span></div>
+    <div class="context"><a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale’s six steps ↗</a> <span>Mock claim</span></div>
     <h1 id="headline"></h1>
+    <ol id="journey" aria-label="TribalScale’s agentic workflow"></ol>
     <div class="bay" id="bay">
       <div class="drawing">
         <img src="shop.svg" alt="A yellow car at the repair shop with a cracked tail light, a scraped bumper and a small round parking sensor.">
@@ -50,10 +51,10 @@
     <div class="console">
       <p>Recorded proposals, checked in your browser.</p>
       <div class="choice" role="group" aria-label="How should the agent handle it?">
-        <button id="flag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4C9 0 13 8 20 4V15C13 19 9 11 4 15"/></svg>Flag it</button>
-        <button id="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V14L14 21H3ZM14 21V14H21M7 8H17M7 12H11"/></svg>Leave a note</button>
+        <button id="flag" aria-label="Flag it" aria-describedby="flag-result"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4C9 0 13 8 20 4V15C13 19 9 11 4 15"/></svg><span>Flag it<small id="flag-result"></small></span></button>
+        <button id="note" aria-label="Leave a note" aria-describedby="note-result"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V14L14 21H3ZM14 21V14H21M7 8H17M7 12H11"/></svg><span>Leave a note<small id="note-result"></small></span></button>
       </div>
-      <a href="#agent" id="evidence">See both runs ↓</a>
+      <a href="#agent" id="evidence">Compare runs ↓</a>
     </div>
   </section>
 
@@ -101,12 +102,12 @@
     <p class="eyebrow">Mock claims</p>
     <h2 id="queue-title">Who needs an adjuster?</h2>
     <div class="limit">
-      <label for="limit">Automatic payment request limit <output id="limit-out"></output></label>
+      <label for="limit">Payment request limit <output id="limit-out"></output></label>
       <input type="range" id="limit" step="100">
       <button id="restore" class="link">Reset limit</button>
     </div>
     <div id="trays"></div>
-    <p class="small">Select a file to edit.</p>
+    <p class="small">Select any claim to edit.</p>
   </section>
 
   <section id="lab" aria-labelledby="lab-title">

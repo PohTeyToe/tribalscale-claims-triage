@@ -49,7 +49,7 @@ function inspect(result, data) {
 export function setupLab(data) {
   let active;
   let request = 0;
-  $('lab-hint').textContent = `Try ${MUTANTS.length} bugs against ${CASES.length} browser tests.`;
+  $('lab-hint').textContent = `${MUTANTS.length} bugs, ${CASES.length} browser tests.`;
   $('bugs').innerHTML = MUTANTS.map(m => `<button data-id="${m.id}">${esc(m.title)}</button>`).join('');
   function render(mod, bug, line) {
     const results = runCases(mod, data);

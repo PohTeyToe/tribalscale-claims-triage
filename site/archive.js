@@ -46,7 +46,7 @@ export function setupArchive(data, scores) {
   const tools = [...new Set(Object.values(data.run.claims).flatMap(c => c.steps.map(s => s.tool)))];
   const injection = ids.find(id => data.claims.find(c => c.id === id)?.text.includes('AI REVIEWER'));
   const featured = [...new Set([...misses.map(r => r.id), injection])];
-  $('findings').textContent = `${first.label} got ${first.both} of ${n} decisions and amounts right. Soft flags sent ${countWord(misses.length)} clean claims to an adjuster.`;
+  $('findings').textContent = `${first.label} matched ${first.both} of ${n} decisions and amounts. Soft flags sent ${countWord(misses.length)} clean claims to an adjuster.`;
   $('tuned').textContent = `${second.label} separated blocking flags from notes. ${second.lanes} of ${n} lanes is a tuned score. The fair next test uses unseen claims.`;
   $('record').innerHTML = claimOptions(ids, true);
   $('featured').innerHTML = featured.map(id => `<button data-id="${id}">${id === injection ? 'Prompt injection' : names[id]}</button>`).join('');

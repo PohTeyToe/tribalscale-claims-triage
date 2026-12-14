@@ -75,6 +75,19 @@ test('no missing, unidentified or cross-claim second read can release a request'
   }
 });
 
+test('only explicit replay can route a single proposal bound to the recorded claim', () => {
+  const { secondRead, ...input } = clean();
+  input.rec = secondRead;
+  assert.equal(route(input, 5000).action, 'adjuster');
+  const replay = { ...input, mode: 'replay' };
+  assert.equal(route(replay, 5000).action, 'act');
+  assert.equal(route({ ...replay, rec: { ...input.rec, claim_id: 'CLM-1002' } }, 5000).action, 'adjuster');
+  const claim = { ...input.claim, id: ' ' };
+  const rec = { ...input.rec, claim_id: ' ' };
+  assert.equal(route({ ...replay, claim, rec }, 5000).action, 'adjuster');
+  assert.equal(route({ ...input, claim, secondRead: rec, rec }, 5000).action, 'adjuster');
+});
+
 test('integer cents agree across sums, deductible, proposed amount and authority limit', () => {
   const input = clean();
   input.estimate = { lines: [['A', 1000], ['B', 0.1], ['C', 0.2]] };

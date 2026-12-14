@@ -88,12 +88,16 @@ export function activeOnLoss(policy, claim) {
 
 const money = (n) => '$' + Number(n).toLocaleString('en-CA');
 
+function sameClaim(claim, read) {
+  return typeof claim.id === 'string' && claim.id.trim() !== '' && read.claim_id === claim.id;
+}
+
 function compareReads(claim, rec, secondRead) {
   if (!secondRead) return 'No second read. A person must review this claim.';
-  if (!claim.id || secondRead.claim_id !== claim.id) return 'The second read does not match this claim.';
+  if (!sameClaim(claim, secondRead)) return 'The second read does not match this claim.';
   if (secondRead.decision !== rec.decision) return 'The reads recommend different actions.';
   if (rec.decision === 'pay') {
-    if (!secondRead.coverage || secondRead.coverage !== rec.coverage) return 'The reads disagree on coverage.';
+    if (typeof rec.coverage !== 'string' || !rec.coverage || secondRead.coverage !== rec.coverage) return 'The reads disagree on coverage.';
     if (cents(rec.amount) === null || !sameAmount(rec.amount, secondRead.amount)) return 'The reads disagree on the amount.';
   }
   return null;
@@ -131,7 +135,7 @@ export function route({ claim, policy, estimate, rec, wording, secondRead, mode 
   if (rec.claim_id !== undefined && rec.claim_id !== claim.id) {
     add('claim', false, 'Claim ID', 'The proposal does not match this claim.');
   }
-  const replay = mode === 'replay' && claim.id && rec.claim_id === claim.id && secondRead === undefined;
+  const replay = mode === 'replay' && sameClaim(claim, rec) && secondRead === undefined;
   if (!replay && (rec.decision === 'pay' || rec.decision === 'need_info')) {
     const mismatch = compareReads(claim, rec, secondRead);
     add('second', !mismatch, 'Independent proposal', mismatch || (rec.decision === 'pay'

@@ -52,7 +52,7 @@ export function sensorStory(data, scores) {
   if (!sensor || rows.some(row => !row?.decision || !row.amount || row.rec.decision !== 'pay')) return null;
   const input = caseInput({ claim: repairId }, data);
   const calc = payout(input.policy, before.rec.coverage, estimate);
-  const mentions = line => line.includes('parking sensor') && line.includes('$' + sensor);
+  const mentions = line => typeof line === 'string' && line.includes('parking sensor') && line.includes('$' + sensor);
   // Attribute the hold to the sensor only if that flag was the sole blocker.
   if (!calc || rows.some(row => !sameAmount(row.rec.amount, calc.amount) || row.rec.coverage !== before.expected.coverage) ||
       before.routed.action !== 'adjuster' || before.routed.failed.length !== 1 ||
