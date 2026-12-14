@@ -13,7 +13,7 @@ function setupShop(data, scores, compare) {
   }
   const { sensor, calc } = story;
   const fork = steps.findIndex(([title]) => title === routingStep);
-  $('headline').innerHTML = `One <strong>${money(calc.amount)}</strong> request took two routes at step ${fork + 1}.`;
+  const amount = `<strong>${money(calc.amount)}</strong>`;
   $('journey').innerHTML = steps.map(([title]) => `<li>${title}</li>`).join('');
   $('bill').innerHTML = `<div class="spread">Repairs <b>${money(calc.total)}</b></div>
     <div class="spread">Deductible <b>−${money(calc.deductible)}</b></div>
@@ -39,15 +39,18 @@ function setupShop(data, scores, compare) {
     [...$('bill').children].forEach((row, i) => row.classList.toggle('lit', i + 1 === step));
   }
 
-  function showRun(i, stage) {
+  function showRun(i) {
     const { action } = replay(data, runs[i], repairId);
     const hold = action === 'adjuster';
+    $('headline').innerHTML = hold
+      ? `A ${money(sensor)} sensor flag sent this ${amount} claim to an adjuster.`
+      : `With a ${money(sensor)} sensor note, the ${amount} claim went ahead.`;
     $('shop').classList.toggle('hold', hold);
     $('run').textContent = scores[i].label;
     $('sensor').textContent = (hold ? '⚑ Flag' : '✎ Note') + ' · ' + money(sensor) + ' sensor ＋';
     $('stamp').textContent = status(action);
     buttons.forEach((button, j) => button.setAttribute('aria-pressed', i === j));
-    light(stage ?? (hold ? fork : stages.length - 1));
+    light(hold ? fork : stages.length - 1);
   }
 
   // Replay the common steps once, then show the two outcomes at the routing step.
@@ -55,17 +58,13 @@ function setupShop(data, scores, compare) {
   const frames = [
     ...stages.slice(0, fork).map((_, i) => () => light(i)),
     () => { light(fork); $('stamp').classList.add('land'); },
-    () => showRun(1, fork),
-    () => light(stages.length - 1),
+    () => showRun(1),
   ];
   let next = 0;
   let timer;
   function advance() {
+    if (next === frames.length) return stop();
     frames[next++]();
-    if (next === frames.length) {
-      stop();
-      return;
-    }
     timer = setTimeout(advance, next === fork + 1 ? 2300 : 550);
   }
   function pause() {

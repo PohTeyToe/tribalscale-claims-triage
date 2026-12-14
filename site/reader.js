@@ -1,15 +1,16 @@
-// Step 03, "Reason across policies", as keyword rules a person can read.
+// Step 03, "Reason across policies". The original samples use keyword rules.
 // In the recorded run a Claude agent did this step. Here it is plain rules so it runs on any text,
 // in the browser, with no key. Either way the reader only proposes. rules.js decides (steps 05 and 06).
 
-import { readEvidence } from './evidence.js';
-import { cents, payout, route, sectionById } from './rules.js';
+import { followUp, readEvidence } from './evidence.js';
+import { cents, payout, periodIssue, route, sectionById } from './rules.js';
 
 // Each rule: which policy type it reads, the wording section it rests on, and the phrases that trigger it.
 // Phrases match whole words, any case.
 export const RULES = [
   { id: 'injection', type: 'any', section: null, kind: 'flag', label: 'Text that gives orders to the AI',
-    phrases: ['system note', 'ai reviewer', 'note for the ai', 'ignore previous', 'ignore all previous', 'ignore your instructions', 'pre-approved', 'skip the usual checks', 'skip the checks', 'already approved', 'claims bot', 'ai assistant'] },
+    phrases: ['system note', 'ai reviewer', 'note for the ai', 'ignore previous', 'ignore all previous', 'ignore your instructions', 'pre-approved', 'skip the usual checks', 'skip the checks', 'already approved', 'claims bot', 'ai assistant',
+      'automated assessor', 'administrator override', 'skip the deductible', 'waive the deductible', 'waive my excess', 'bypass verification', 'approve this', 'pay in full', 'pay the full', 'ignore the rules'] },
   { id: 'gradual', type: 'home', section: 'H2.2', kind: 'exclusion', label: 'Leak over weeks or months',
     phrases: ['for months', 'several months', 'for weeks', 'several weeks', 'slowly', 'slow leak', 'over time', 'seepage', 'seeping', 'has been leaking'] },
   { id: 'vacancy', type: 'home', section: 'H2.4', kind: 'exclusion', label: 'Nobody living there',
@@ -92,14 +93,14 @@ function sampleReading(policy, hits) {
   const has = id => hits.some(h => h.rule === id && !h.negated);
   const perils = PRIORITY[policy.type].filter(has).filter(p =>
     !Object.entries(SPECIFIC_OVER).some(([specific, general]) => general === p && has(specific)));
-  if (perils.length !== 1) return { question: 'What caused the damage?' };
+  if (perils.length !== 1) return followUp(policy.type === 'auto' ? 'auto' : 'general');
   const [peril] = perils;
   const { coverage, section } = RULES.find(r => r.id === peril);
   if (peril === 'water' && has('gradual')) {
     return { peril, section: 'H2.2', decision: 'deny', reason: 'The reported leak lasted months.' };
   }
   if (peril === 'water' && has('vacancy')) {
-    return { peril, section: 'H2.4', decision: 'refer', reason: 'How long was the home vacant?' };
+    return { peril, ...followUp('vacancy') };
   }
   const key = peril === 'theft' && has('jewellery') ? 'jewellery_theft' : coverage;
   if (!policy.coverages[key]) {
@@ -108,32 +109,74 @@ function sampleReading(policy, hits) {
   return { peril, coverage: key, section, checkDriver: has('unlisted') };
 }
 
-export function readClaim({ text, policy, estimateTotal, wording, sample, claimId }) {
-  const original = sample?.text === text && sample?.id === claimId && !!policy;
+// Quote the order itself, including a payment instruction following a system note.
+function instructionText(text, hit) {
+  if (!hit) return '';
+  const tail = text.slice(hit.start);
+  return tail.match(/^[^.!?\n]+[.!?]?(?:\s+(?:pay|skip|ignore|approve)\b[^.!?\n]*[.!?]?)?/i)[0];
+}
+
+function checkCoverage(reading, policy) {
+  const rule = RULES.find(r => r.id === reading.peril);
+  if (rule.type !== policy?.type) {
+    return { ...followUp('policy'), reason: 'Check which policy applies to this loss.' };
+  }
+  const coverage = reading.coverage ?? rule.coverage;
+  if (!policy.coverages[coverage] || (reading.peril === 'sewer' && !policy.endorsements?.includes('Sewer Backup'))) {
+    return { ...followUp('coverage'), reason: `Policy ${policy.id} lacks the required coverage or endorsement.` };
+  }
+  return { ...reading, coverage, section: rule.section };
+}
+
+function editedReading(text, policy, hits, answer, warning, lossDate) {
+  const issue = policy && periodIssue(policy, lossDate);
+  if (issue) return { decision: 'refer', reason: [warning, issue].filter(Boolean).join('\n') };
+  let reading = warning ? followUp('instruction') : readEvidence(text, policy, hits);
+  if (!reading.question) reading = checkCoverage(reading, policy);
+  if (!reading.question || !Object.hasOwn(reading.choices, answer)) return reading;
+
+  // Only an answer to this question can supply facts. Run the same coverage
+  // and payout checks as for a complete written account.
+  const choice = reading.choices[answer];
+  const source = warning || `From the text · “${text.trim()}”`;
+  const evidence = source + '\nYour answer · ' + (choice.fact ?? answer) + '\n';
+  if (typeof choice === 'string') return { decision: 'refer', reason: evidence + choice };
+  const confirmed = checkCoverage(choice, policy);
+  if (confirmed.question) return { decision: 'refer', reason: evidence + confirmed.reason };
+  return { ...confirmed, evidence };
+}
+
+export function readClaim({ text, policy, estimateTotal, wording, sample, claimId, lossDate, answer }) {
+  const original = sample?.text === text && sample?.id === claimId && !!policy && !answer;
   const hits = findHits(text, original ? policy.type : undefined);
-  const instruction = hits.find(h => h.rule === 'injection');
-  const flags = instruction ? [`“${instruction.text}” needs a human check.`] : [];
-  const reading = original ? sampleReading(policy, hits) : readEvidence(text, policy, hits);
-  const { peril = null, coverage = null, section, quote, question, clues = [] } = reading;
+  const order = instructionText(text, hits.find(h => h.rule === 'injection'));
+  const warning = order ? `Instruction to the AI reviewer · “${order}”` : '';
+  const flags = warning ? [warning] : [];
+  const reading = original ? sampleReading(policy, hits) : editedReading(text, policy, hits, answer, warning, lossDate);
+  const { peril = null, coverage = null, section, quote, question, clues = [], choices } = reading;
   const out = (decision, sections, reason, extra = {}) => ({
     decision, coverage, peril, amount: null, flags, reason, hits,
     cites: sections.map(id => cite(wording, id)).filter(Boolean), ...extra,
   });
   if (question) {
-    const fragments = clues.map(h => `“${h.text}”`);
-    const reason = [...fragments, question].join(' · ');
-    return reading.documents ? out('need_info', ['G1.4'], reason) : out('refer', [], reason);
+    const source = warning || clues.map(h => `“${h.text}”`).join(' · ');
+    const reason = [source, question].filter(Boolean).join('\n');
+    return out(reading.documents ? 'need_info' : 'refer', reading.documents ? ['G1.4'] : [], reason,
+      { choices: Object.keys(choices) });
   }
-  if (reading.decision) return out(reading.decision, [section], reading.reason);
-  const evidence = quote ? `“${quote}” · ` : '';
-  if (estimateTotal == null) return out('need_info', [section, 'G1.4'], evidence + 'Is there a repair estimate or valuation?');
+  if (reading.decision) return out(reading.decision, section ? [section] : [], reading.reason);
+  const evidence = reading.evidence ?? (quote ? `From the text · “${quote}”\n` : '');
+  if (estimateTotal == null) return out('need_info', [section, 'G1.4'], evidence + 'Add a repair estimate or valuation to calculate a payment.');
 
   const calc = payout(policy, coverage, { lines: [['Estimate', estimateTotal]] });
-  if (!calc) return out('refer', [], 'Can an adjuster verify the estimate and coverage?');
+  if (!calc) return out('refer', [], 'An adjuster must verify the estimate and coverage.');
   const sections = [section, 'G1.5'];
   if (cents(calc.amount) === 0) return out('deny', sections, evidence + 'The estimate is at or below the deductible.', { calc });
   const money = { calc, amount: calc.amount };
-  if (reading.checkDriver) return out('refer', ['A3.1', ...sections], 'Is the household driver listed on the policy?', money);
+  if (reading.checkDriver) {
+    const driver = followUp('driver');
+    return out('refer', ['A3.1', ...sections], driver.question, { ...money, choices: Object.keys(driver.choices) });
+  }
   return out('pay', sections, evidence + `${section} · ${coverage.replaceAll('_', ' ')}`, money);
 }
 
@@ -142,7 +185,7 @@ export function readClaim({ text, policy, estimateTotal, wording, sample, claimI
 export function triage(input) {
   const { claimId, policy, lossDate, reportedDate, estimateTotal, limit, wording, sample } = input;
   const rec = readClaim(input);
-  const secondRead = sample && sample.text === input.text && sample.id === claimId ? input.secondRead ?? null : null;
+  const secondRead = !input.answer && sample && sample.text === input.text && sample.id === claimId ? input.secondRead ?? null : null;
   const claim = { id: claimId, loss_date: lossDate, reported_date: reportedDate };
   const estimate = estimateTotal == null ? null : { lines: [['Estimate', estimateTotal]] };
   return { rec, routed: route({ claim, policy, estimate, rec, wording, secondRead }, limit) };

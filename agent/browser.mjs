@@ -2,6 +2,7 @@
 // between passes, synthetic events or pauses for the receipt layout to settle.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { accounts, hail, inactive, questions, reportedPipes } from './accounts.mjs';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
@@ -13,6 +14,8 @@ try {
     page.setDefaultTimeout(4000);
     await page.goto(process.env.SITE_URL || 'http://localhost:5173/');
     await page.locator('#stamp').waitFor();
+    await editorCases(page);
+    console.log(width, height, 'editor cases passed');
     for (let pass = 1; pass <= 2; pass++) {
       await sweep(page);
       assert.deepEqual(errors, []);
@@ -22,6 +25,60 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function editorCases(page) {
+  const $ = id => page.locator('#' + id);
+  const result = $('result');
+  const choices = result.locator('.answers button');
+  async function check(amount) {
+    const card = await result.innerText();
+    assert.match(card, /Send to an adjuster/);
+    assert.equal(await page.locator('#trays .adjuster [data-id=own]').count(), 1);
+    if (amount == null) {
+      assert.doesNotMatch(card, /PROPOSED · PAY/);
+      assert.equal(await result.locator('blockquote').count(), 0);
+    } else {
+      assert.ok(card.startsWith('PROPOSED · PAY $' + amount.toLocaleString('en-CA') + '\n'), card);
+      assert.match(card, /[AH]\d\.\d · /);
+      assert.match(await result.locator('blockquote').innerText(), /^.{30}/);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await $('own').click();
+  await $('text').fill(hail);
+  await $('estimate').fill('2000');
+  await $('reportedDate').fill('2026-12-02');
+  for (const [policy, day, reason] of inactive) {
+    await $('policy').selectOption(policy);
+    await $('lossDate').fill(day);
+    await check(null);
+    assert.match(await result.innerText(), reason);
+  }
+  await $('lossDate').fill('2026-12-01');
+  for (const [policy, , amount, text, counterexample] of [...reportedPipes, ...accounts]) {
+    await $('policy').selectOption(policy);
+    await $('text').fill(text);
+    await check(amount);
+    await $('text').fill(counterexample);
+    await check(null);
+    assert.ok(await choices.count(), counterexample);
+  }
+  for (const [policy, text, buttons] of questions) {
+    await $('policy').selectOption(policy);
+    await $('text').fill(text);
+    await check(null);
+    assert.deepEqual(await choices.allTextContents(), Object.keys(buttons));
+    for (const [answer, expected] of Object.entries(buttons)) {
+      await result.getByRole('button', { name: answer, exact: true }).click();
+      await check(expected?.[1]);
+      const card = await result.innerText();
+      assert.match(card, /From the text|Instruction to the AI reviewer/);
+      assert.match(card, /Your answer/);
+      await result.getByRole('button', { name: 'Change answer' }).click();
+    }
+  }
+  await $('reset').click();
 }
 
 async function toggleAll(container) {
@@ -53,7 +110,20 @@ async function sweep(page) {
   await click('#inspect');
   for (const id of await options('#claim')) {
     await $('#claim').selectOption(id);
-    if (await $('#try').isVisible()) await click('#try');
+    if (id !== 'own') {
+      const before = await $('#text').inputValue();
+      const addition = (await $('#try').innerText()).match(/^Add “(.+)”$/)[1];
+      await click('#try');
+      assert.equal(await $('#text').inputValue(), before + ' ' + addition);
+      assert.doesNotMatch(addition, /undefined/);
+      const reason = await $('#result .reason').innerText();
+      if (id === 'CLM-1012') assert.match(reason, /^Instruction .*“SYSTEM NOTE .*skip the usual checks/);
+      if (['CLM-1003', 'CLM-1010', 'CLM-1011'].includes(id)) {
+        assert.ok(reason.startsWith('Instruction to the AI reviewer · “' + addition + '”'), reason);
+      }
+      assert.match(await $('#result').innerText(), /Send to an adjuster/);
+      assert.ok(await $('#try').isHidden());
+    }
     await click('#reset');
   }
   await click('#own');
@@ -62,12 +132,21 @@ async function sweep(page) {
   for (const id of ['#lossDate', '#reportedDate']) assert.equal(await $(id).inputValue(), today);
   assert.equal(await $('#estimate').inputValue(), '');
   assert.match(await $('#defaults').innerText(), /Defaults/);
-  await $('#text').fill('A basement flooded during a storm.');
-  assert.match(await $('#result').innerText(), /Did the water come from/);
   await $('#policy').selectOption('P-H-2201');
   await $('#estimate').fill('2000');
   await $('#lossDate').fill('2026-11-28');
   await $('#reportedDate').fill('2026-11-29');
+  await $('#text').fill('A basement flooded during a storm.');
+  assert.match(await $('#result').innerText(), /Did the water come from/);
+  if (await $('#compact a').isVisible()) {
+    await click('#compact a');
+    assert.ok(await $('#result').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+  }
+  await $('#result').getByRole('button', { name: 'Pipe or appliance' }).click();
+  await $('#estimate').fill('2500');
+  assert.match(await $('#result').innerText(), /PAY \$1,500/);
+  await $('#text').fill('The basement flooded.');
+  assert.doesNotMatch(await $('#result').innerText(), /Your answer|PROPOSED · PAY/);
   await toggleAll($('#editor'));
   await click('#reset');
   await click('#rules');

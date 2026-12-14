@@ -15,7 +15,7 @@
 body {margin:0; color:var(--ink); background:var(--paper); font:500 16px/1.5 Montserrat,Arial,sans-serif}
 h1,h2,h3,h4,p,blockquote,ol {margin:0}
 h1,h2,h3 {font-weight:490; line-height:1.09; letter-spacing:-.05em; text-wrap:balance}
-h1 {font-size:clamp(29px,3.65vw,54px); text-align:center; margin:12px 0 20px}
+h1 {font-size:clamp(29px,3.45vw,51px); text-align:center; margin:12px 0 20px}
 h1 strong {font-weight:700; position:relative; white-space:nowrap; display:inline-block}
 h1 strong:after {content:""; position:absolute; inset:60% -3% 0; background:var(--yellow); z-index:-1; transform:rotate(-2deg)}
 h2 {font-size:clamp(38px,4vw,62px); margin:14px 0 24px}
@@ -124,7 +124,11 @@ mark.alert {background:#ffb094}
 #result {display:flow-root; padding:26px; margin-bottom:28px; border:1px solid; border-radius:6px; overflow-wrap:anywhere}
 #result .eyebrow:before {display:none}
 #result h3, article h3 {margin:12px 0}
-#result p:last-child {color:var(--ink)}
+#result .reason {color:var(--ink); white-space:pre-line}
+#result blockquote {margin:16px 0 0; color:var(--ink); font-size:14px}
+.answers {display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
+.answers button {font-size:14px; padding:8px 12px; color:var(--ink); border:1px solid; background:var(--paper)}
+.answers button:hover,.answers button:focus-visible {background:var(--yellow)}
 #steps {margin:12px 0; counter-reset:step}
 details {border-top:1px solid var(--rule); overflow-wrap:anywhere}
 details:last-child {border-bottom:1px solid var(--rule)}
@@ -203,7 +207,7 @@ footer .spread>a {white-space:nowrap}
 .adjust {margin-top:10px}
 .leader {position:absolute; inset:0; width:100%; fill:none; stroke:var(--signal); stroke-width:5px; stroke-dasharray:9 7; animation:trace 1s linear infinite}
 @keyframes trace {to{stroke-dashoffset:-32}}
-#compact {display:none}
+#compact {display:none; overflow-wrap:anywhere}
 
 @media(max-width:1080px) {
   .wrap {width:93%}
@@ -214,7 +218,6 @@ footer .spread>a {white-space:nowrap}
   .pick-run select {max-width:290px}
   .fields {gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
   .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
-  h1 {font-size:3.45vw}
   #journey li {padding:5px; gap:6px}
   #journey li:before {width:23px; line-height:23px; font-size:11px}
 }

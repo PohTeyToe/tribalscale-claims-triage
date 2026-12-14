@@ -80,10 +80,22 @@ export function daysLate(claim) {
   return Math.round((Date.parse(claim.reported_date) - Date.parse(claim.loss_date)) / DAY);
 }
 
-export function activeOnLoss(policy, claim) {
-  const loss = Date.parse(claim.loss_date);
+// Date inputs are calendar days. Date.parse alone rolls February 30 into March.
+export function periodIssue(policy, date) {
+  if (!policy) return 'No policy selected.';
+  if (!date) return 'Enter the loss date to check the policy period.';
+  const loss = Date.parse(date);
+  if (!Number.isFinite(loss) || new Date(loss).toISOString().slice(0, 10) !== date) {
+    return 'Enter a valid loss date to check the policy period.';
+  }
+  const { id, period_start, period_end, cancelled_on } = policy;
+  if (date < period_start) return `Policy ${id} starts on ${period_start}, after this loss.`;
   const end = policy.cancelled_on ? Date.parse(policy.cancelled_on) : Date.parse(policy.period_end);
-  return loss >= Date.parse(policy.period_start) && loss < end;
+  if (loss < end && date < period_end) return null;
+  if (cancelled_on && date >= cancelled_on) {
+    return `Policy ${id} was cancelled on ${cancelled_on}, ${date === cancelled_on ? 'the day of' : 'before'} this loss.`;
+  }
+  return `Policy ${id} ended on ${period_end}. Losses on or after that date fall outside the policy period.`;
 }
 
 const money = (n) => '$' + Number(n).toLocaleString('en-CA');
@@ -119,9 +131,8 @@ export function route({ claim, policy, estimate, rec, wording, secondRead, mode 
   add('quotes', cites.length > 0 && badCites.length === 0, 'Quotes match the wording',
     cites.length === 0 ? 'No wording cited.' : badCites.length ? badCites.map((c) => `${c.section}: ${c.reason}`).join('; ') : `${cites.length} quote${cites.length > 1 ? 's' : ''} found word for word.`);
 
-  const active = !!policy && activeOnLoss(policy, claim);
-  add('active', active, 'Policy in force on the loss date',
-    active ? `${claim.loss_date} is inside the policy period.` : !policy ? 'No policy selected.' : !claim.loss_date ? 'No loss date.' : policy.cancelled_on ? `Cancelled ${policy.cancelled_on}, loss ${claim.loss_date}.` : `Loss ${claim.loss_date} is outside the policy period.`);
+  const issue = periodIssue(policy, claim.loss_date);
+  add('active', !issue, 'Policy in force on the loss date', issue ?? `${claim.loss_date} is inside the policy period.`);
 
   const late = daysLate(claim);
   add('reported', late >= 0 && late <= 30, 'Reported within 30 days (G1.2)',

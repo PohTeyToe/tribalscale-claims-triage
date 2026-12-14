@@ -49,7 +49,8 @@ for (const m of MUTANTS) {
 
 test('flooding is damage, not evidence of a particular water source', () => {
   const policy = data.policies.find(p => p.id === 'P-H-2201');
-  const read = (text, estimateTotal, selected) => engine.readClaim({ text, estimateTotal, policy: selected, wording: data.wording });
+  const read = (text, estimateTotal, selected, lossDate = '2026-12-01') =>
+    engine.readClaim({ text, estimateTotal, policy: selected, lossDate, wording: data.wording });
   for (const text of ['A basement flooded during a storm.', 'A storm flooded my basement.', 'Our basement is full of water.', 'The basement flooded near a pipe.', 'Water leaked in after heavy rain.']) {
     for (const selected of [policy, null]) {
       for (const estimate of [null, 4180]) {
@@ -62,7 +63,9 @@ test('flooding is damage, not evidence of a particular water source', () => {
       }
     }
   }
-  assert.equal(read('A pipe burst and flooded the basement.', 4180, policy).amount, null);
+  const burst = 'A pipe burst and flooded the basement.';
+  assert.equal(read(burst, 4180, policy, '').amount, null);
+  assert.equal(read(burst, 4180, policy).amount, 3180);
   const full = 'A pipe suddenly and accidentally burst and flooded my basement.';
   assert.equal(read(full, null, policy).decision, 'need_info');
   assert.equal(read(full, 4180, policy).amount, 3180);

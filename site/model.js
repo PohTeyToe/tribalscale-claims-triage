@@ -73,7 +73,7 @@ export function newClaim(data, now = new Date()) {
 export function evaluateClaim(data, id, input, limit, run = triage) {
   if (!input.text.trim()) return null;
   const original = id === 'own' ? null : caseInput({ claim: id }, data);
-  const same = original && ['text', 'lossDate', 'reportedDate'].every(k => input[k] === original[k])
+  const same = original && !input.answer && ['text', 'lossDate', 'reportedDate'].every(k => input[k] === original[k])
     && input.policy?.id === original.policy.id && sameAmount(input.estimateTotal, original.estimateTotal);
   const secondRead = same ? acceptedProposal(data.run, id, data.wording) : null;
   const result = run({ ...input, sample: same ? original.sample : null, claimId: id, secondRead, wording: data.wording, limit });
