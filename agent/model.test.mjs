@@ -134,7 +134,10 @@ test('incomplete pipe accounts never propose a payment, and even a complete docu
     const { rec, routed } = evaluateClaim(data, 'own', input, DEFAULT_LIMIT);
     assert.equal(rec.decision, 'refer');
     assert.equal(rec.amount, null);
-    assert.match(rec.reason, /\?/);
+    if (ending) {
+      assert.match(rec.reason, /^Instructions in claim text are ignored/);
+      assert.ok(!rec.choices);
+    } else assert.match(rec.reason, /\?/);
     assert.equal(routed.action, 'adjuster', ending);
     assert.ok(routed.failed.some(c => c.id === 'second'));
   }

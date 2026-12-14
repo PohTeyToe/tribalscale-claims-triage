@@ -1,5 +1,6 @@
 import { $, claimOptions, esc, illustration, money, names, propose, reduce, reveal } from './ui.js';
 import { RULES, visibleHits } from './reader.js';
+import { addAnswer, beforeAnswer, estimateInText } from './evidence.js';
 import { caseInput, DEFAULT_LIMIT } from './cases.js';
 import { cents } from './rules.js';
 import { evaluateClaim, newClaim, repairId } from './model.js';
@@ -62,12 +63,13 @@ function highlight(text, hits) {
 
 function showResult(input, result) {
   highlight(input.text, result?.rec.hits ?? []);
-  $('compact').textContent = result ? propose(result.rec) + ' · ' +
+  const answered = beforeAnswer(input.text) !== input.text;
+  const needsInfo = result?.rec.decision === 'need_info' && !result.secondRead;
+  $('compact').textContent = result ? (needsInfo ? 'More information needed' : propose(result.rec)) + ' · ' +
     (result.routed.action === 'adjuster' ? 'To a person' : 'Goes ahead alone') : '';
   if (result?.rec.choices) {
-    const alert = result.rec.flags.length ? 'AI instruction flagged' : 'To a person';
-    $('compact').innerHTML = `${alert} · <a href="#result">Answer a question ↓</a>`;
-  } else if (result?.rec.decision === 'refer' && !input.answer) {
+    $('compact').innerHTML = `To a person · <a href="#result">Answer a question ↓</a>`;
+  } else if (result?.rec.decision === 'refer' && !answered) {
     $('compact').textContent = 'To a person · ' + result.rec.reason;
   }
   $('compact').className = result?.routed.action || '';
@@ -81,15 +83,20 @@ function showResult(input, result) {
   const { policy, estimateTotal } = input;
   const { calc } = rec;
   const first = routed.failed[0];
-  const reason = !secondRead || rec.decision === 'deny' || rec.decision === 'refer'
-    ? rec.reason : first?.detail ?? (rec.decision === 'pay' ? 'Both reads agree.' : rec.reason);
+  let reason = rec.reason;
+  if (secondRead && rec.instruction) reason = rec.flags[0];
+  else if (secondRead && rec.decision === 'pay') reason = first?.detail ?? 'Both reads agree.';
   const quote = !secondRead && !rec.choices && rec.cites[0];
-  const choices = rec.choices?.map(label => `<button data-answer="${esc(label)}">${esc(label)}</button>`).join('');
-  $('result').innerHTML = `${illustration(rec)}<p class="eyebrow">Proposed · ${propose(rec)}</p><h3>${routed.actionLabel}</h3>
-    <p class="reason">${esc(reason)}</p>
+  const choices = rec.choices && !answered && Object.entries(rec.choices).map(([label, sentence]) =>
+    `<button data-answer="${esc(sentence)}">${esc(label)}</button>`).join('');
+  const explanation = `<p class="reason">${esc(reason)}</p>`;
+  const proposal = needsInfo ? 'More information needed' : propose(rec);
+  const heading = needsInfo || rec.decision === 'refer' ? '' : `<p class="eyebrow">Proposed · ${proposal}</p>`;
+  $('result').innerHTML = `${illustration(rec)}${rec.instruction ? explanation : ''}${heading}<h3>${routed.actionLabel}</h3>
+    ${rec.instruction ? '' : explanation}
     ${choices ? `<div class="answers" role="group" aria-label="Answer the question">${choices}</div>` : ''}
     ${quote ? `<blockquote>${esc(quote.quote)}</blockquote>` : ''}
-    ${input.answer ? '<button class="link" data-answer="">Change answer</button>' : ''}`;
+    ${answered ? '<button class="link" data-answer="">Change answer</button>' : ''}`;
   const sections = [
     `<p>Loss · ${input.lossDate || 'Missing'}<br>Reported · ${input.reportedDate || 'Missing'}</p>`,
     `<p>${policy ? `${policy.id} · ${policy.type} · ${policy.period_start} to ${policy.period_end}
@@ -98,7 +105,7 @@ function showResult(input, result) {
     `<p>${secondRead ? 'Keyword rules read the original sample.' : 'The reader checks your account and any answer you select against the policy.'}</p>
       <p>${secondRead ? 'Recorded second read · ' + propose(secondRead) : 'No second read. A person must review this claim.'}</p>
       ${rec.cites.map(c => `<blockquote>${c.section} · ${esc(c.quote)}</blockquote>`).join('')}`,
-    `<p><b>${propose(rec)}</b> · ${esc(rec.reason)}</p>
+    `<p><b>${proposal}</b> · ${esc(rec.reason)}</p>
       ${calc ? `<p>${money(calc.total)} less ${money(calc.deductible)}, capped at ${money(calc.limit)}.</p>` : ''}`,
     routed.checks.map(c => `<p><b>${c.ok ? '✓' : '×'} ${esc(c.label)}</b><br>${esc(c.detail)}</p>`).join(''),
     `<p>${routed.actionLabel}. This is a simulation. Nothing gets sent.</p>`,
@@ -198,9 +205,12 @@ export function setupEditor(data) {
   }
   function edit(event) {
     const estimate = $('estimate');
+    const text = $('text').value;
+    const amount = estimateInText(text);
+    const fromText = event?.target !== estimate && (inputs[selected].fromText || estimate.value === '');
+    if (fromText) estimate.value = Number.isFinite(amount) ? amount : '';
     inputs[selected] = {
-      answer: event?.target === estimate ? inputs[selected].answer : undefined,
-      text: $('text').value, policy: data.policies.find(p => p.id === $('policy').value) ?? null,
+      fromText, text, policy: data.policies.find(p => p.id === $('policy').value) ?? null,
       lossDate: $('lossDate').value, reportedDate: $('reportedDate').value,
       estimateTotal: estimate.value === '' ? null : estimate.valueAsNumber,
       invalid: !estimate.validity.valid || (estimate.value !== '' && cents(estimate.valueAsNumber) === null),
@@ -226,7 +236,7 @@ export function setupEditor(data) {
   $('text').onscroll = () => { $('backdrop').scrollTop = $('text').scrollTop; };
   $('try').onclick = () => {
     if (!edits[selected] || $('try').hidden) return;
-    $('text').value = $('text').value.trimEnd() + ' ' + edits[selected];
+    $('text').value = $('text').value.trimEnd() + '\n' + edits[selected];
     edit();
     $('text').scrollTop = $('text').scrollHeight;
     reveal($('result'));
@@ -234,15 +244,19 @@ export function setupEditor(data) {
   $('result').onclick = e => {
     const button = e.target.closest('[data-answer]');
     if (!button) return;
-    inputs[selected].answer = button.dataset.answer || undefined;
-    refresh();
+    const account = $('text').value;
+    $('text').value = button.dataset.answer ? addAnswer(account, button.dataset.answer)
+      : account.replace(/\nYour answer · [^\n]*/, '');
+    edit();
+    $('text').scrollTop = $('text').scrollHeight;
     $('result').querySelector('button')?.focus({ preventScroll: true });
     $('result').scrollIntoView({ block: 'nearest' });
   };
   $('inspect').onclick = () => { $('estimate-sheet').close(); select(repairId, true); };
   function startClaim(text = '') {
     originals.own = newClaim(data);
-    inputs.own = { ...originals.own, text };
+    const amount = estimateInText(text);
+    inputs.own = { ...originals.own, text, fromText: true, estimateTotal: Number.isFinite(amount) ? amount : null };
     select('own');
     document.querySelector('.adjust').open = true;
     $('text').focus();

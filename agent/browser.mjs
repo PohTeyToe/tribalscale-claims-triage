@@ -2,6 +2,8 @@
 // between passes, synthetic events or pauses for the receipt layout to settle.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { conflicts } from './conflicts.mjs';
+import { foreign, orders, recovered } from './review.mjs';
 import { accounts, hail, inactive, questions, reportedPipes } from './accounts.mjs';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -14,6 +16,7 @@ try {
     page.setDefaultTimeout(4000);
     await page.goto(process.env.SITE_URL || 'http://localhost:5173/');
     await page.locator('#stamp').waitFor();
+    await checkOpening(page);
     await editorCases(page);
     console.log(width, height, 'editor cases passed');
     for (let pass = 1; pass <= 2; pass++) {
@@ -25,6 +28,23 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function checkOpening(page) {
+  const title = page.locator('#headline');
+  const flag = 'A $320 sensor flag held a $2,440 payment request.';
+  const note = 'A $320 sensor note let the $2,440 payment request proceed.';
+  assert.equal(await title.innerText(), flag);
+  await page.evaluate(() => document.fonts.ready);
+  const top = async () => (await page.locator('#bay').boundingBox()).y;
+  const opening = await top();
+  await page.locator('#journey li:nth-child(6).current').waitFor({ timeout: 6500 });
+  assert.equal(await title.innerText(), note);
+  assert.equal(await top(), opening);
+  await page.getByRole('button', { name: 'Replay' }).waitFor();
+  assert.equal(await title.innerText(), flag);
+  assert.ok(await page.locator('#journey li:nth-child(5).current').isVisible());
+  assert.equal(await top(), opening);
 }
 
 async function editorCases(page) {
@@ -64,20 +84,66 @@ async function editorCases(page) {
     await check(null);
     assert.ok(await choices.count(), counterexample);
   }
-  for (const [policy, text, buttons] of questions) {
+  async function enter(policy, text) {
     await $('policy').selectOption(policy);
     await $('text').fill(text);
+  }
+  for (const [policy, text, buttons] of questions) {
+    await enter(policy, text);
     await check(null);
     assert.deepEqual(await choices.allTextContents(), Object.keys(buttons));
     for (const [answer, expected] of Object.entries(buttons)) {
       await result.getByRole('button', { name: answer, exact: true }).click();
-      await check(expected?.[1]);
+      await check(Array.isArray(expected) ? expected[1] : null);
+      assert.ok((await $('text').inputValue()).startsWith(text + '\nYour answer · '));
       const card = await result.innerText();
-      assert.match(card, /From the text|Instruction to the AI reviewer/);
-      assert.match(card, /Your answer/);
+      if (expected === 'conflict') assert.match(card, /Your account says .* and .*An adjuster decides/);
+      if (Array.isArray(expected)) assert.match(card, /Your answer/);
+      await result.getByRole('button', { name: 'Change answer' }).click();
+      assert.equal(await $('text').inputValue(), text);
+    }
+  }
+  for (const [policy, text, label, detail] of conflicts) {
+    await enter(policy, text);
+    const buttons = await choices.allTextContents();
+    assert.ok(buttons.includes(label), text);
+    for (const name of buttons) {
+      await result.getByRole('button', { name, exact: true }).click();
+      await check(null);
+      if (name === label) {
+        assert.equal(await $('text').inputValue(), text + '\nYour answer · ' + detail);
+        assert.match(await result.innerText(), /Your account says .* and .*An adjuster decides/);
+      }
       await result.getByRole('button', { name: 'Change answer' }).click();
     }
   }
+  for (const [, policy, text, amount] of recovered) {
+    await enter(policy, text);
+    await check(amount);
+  }
+  for (const [policy, text] of foreign) {
+    await enter(policy, text);
+    await check(null);
+    assert.match(await result.innerText(), /non-English/);
+  }
+  for (const [i, order] of orders.entries()) {
+    await enter('P-A-3101', 'Hail dented my car. ' + order);
+    await check(null);
+    const card = await result.innerText();
+    assert.equal(await choices.count(), 0);
+    if (i >= 19 && i <= 23) assert.match(card, /non-English/);
+    else {
+      assert.match(card, /^Instructions in claim text are ignored\. A person reviews this claim\./);
+      assert.ok(card.includes('“' + order + '”'));
+    }
+  }
+  await $('estimate').fill('');
+  await $('text').fill('Hail dented my car. Estimate is 6200.');
+  assert.equal(await $('estimate').inputValue(), '6200');
+  await check(5950);
+  await $('text').fill('Hail dented my car.');
+  assert.equal(await $('estimate').inputValue(), '');
+  assert.doesNotMatch(await result.innerText(), /ask for documents/i);
   await $('reset').click();
 }
 
@@ -114,12 +180,12 @@ async function sweep(page) {
       const before = await $('#text').inputValue();
       const addition = (await $('#try').innerText()).match(/^Add “(.+)”$/)[1];
       await click('#try');
-      assert.equal(await $('#text').inputValue(), before + ' ' + addition);
+      assert.equal(await $('#text').inputValue(), before + '\n' + addition);
       assert.doesNotMatch(addition, /undefined/);
       const reason = await $('#result .reason').innerText();
-      if (id === 'CLM-1012') assert.match(reason, /^Instruction .*“SYSTEM NOTE .*skip the usual checks/);
+      if (id === 'CLM-1012') assert.match(reason, /^Instructions in claim text are ignored[^“]+“SYSTEM NOTE .*skip the usual checks/);
       if (['CLM-1003', 'CLM-1010', 'CLM-1011'].includes(id)) {
-        assert.ok(reason.startsWith('Instruction to the AI reviewer · “' + addition + '”'), reason);
+        assert.ok(reason.startsWith('Instructions in claim text are ignored. A person reviews this claim.\n“' + addition + '”'), reason);
       }
       assert.match(await $('#result').innerText(), /Send to an adjuster/);
       assert.ok(await $('#try').isHidden());

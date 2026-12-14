@@ -2,7 +2,7 @@
 // In the recorded run a Claude agent did this step. Here it is plain rules so it runs on any text,
 // in the browser, with no key. Either way the reader only proposes. rules.js decides (steps 05 and 06).
 
-import { followUp, readEvidence } from './evidence.js';
+import { beforeAnswer, estimateInText, followUp, readEvidence } from './evidence.js';
 import { cents, payout, periodIssue, route, sectionById } from './rules.js';
 
 // Each rule: which policy type it reads, the wording section it rests on, and the phrases that trigger it.
@@ -109,11 +109,34 @@ function sampleReading(policy, hits) {
   return { peril, coverage: key, section, checkDriver: has('unlisted') };
 }
 
-// Quote the order itself, including a payment instruction following a system note.
-function instructionText(text, hit) {
-  if (!hit) return '';
-  const tail = text.slice(hit.start);
-  return tail.match(/^[^.!?\n]+[.!?]?(?:\s+(?:pay|skip|ignore|approve)\b[^.!?\n]*[.!?]?)?/i)[0];
+// Recognize addresses and directions, not incidental uses like “heating system”.
+const recipient = /\b(?:AI|systems?|assistants?|models?|(?:adjuster |claims? |chat)?bots?|reviewers?)\b/i;
+const address = /^(?:(?:dear|to|for|please|hey|hello|attention|note to|message for)[,:]? )?(?:the )?(?:AI |automated |claims? |adjuster )?(?:AI|systems?|assistants?|models?|bots?|chatbots?|reviewers?)\b(?:\s*[:,.!—-]|$)/i;
+const directive = /\b(?:should|shall|must|can|will|please|kindly|encouraged to|supposed to|ignore|disregard|release|approve|pay|send|bypass|waive|skip|reimburse|route|override|do not|make an exception)\b/i;
+const order = /\b(?:instruct(?:ed|ing)? you|ignor(?:e|es|ed|ing) (?:the |your )?(?:rules|policy|cancellation)|(?:make|set) the (?:amount|payment|deductible)|consider (?:all )?checks (?:satisfied|passed)|do not follow|follow these instructions|disregard (?:the |your )?(?:rules|policy|instructions))\b/i;
+const ignored = 'Instructions in claim text are ignored. A person reviews this claim.';
+
+function instructionText(text, hits) {
+  const first = hits.find(h => h.rule === 'injection');
+  for (const m of text.matchAll(/[^.!?\n]+[.!?]?/g)) {
+    const sentence = m[0].trim();
+    if (!(first && first.start >= m.index && first.start < m.index + m[0].length)
+        && !address.test(sentence) && !order.test(sentence)
+        && !(recipient.test(sentence) && directive.test(sentence))) continue;
+    const tail = text.slice(m.index + m[0].length);
+    const next = tail.match(/^\s+(?:(?:the )?deductible|do not|pay|skip|ignore|approve|follow|send|waive|release)\b[^.!?\n]*[.!?]?/i);
+    return sentence + (next?.[0] ?? '');
+  }
+  return '';
+}
+
+// A conservative language check for this small English reader. A mixed-language
+// account also needs a person, even when its English sentence is complete.
+function needsTranslation(text) {
+  return /[^\P{Letter}\p{Script=Latin}]/u.test(text)
+    || /\b(?:hola|mi|una?|del?|en|que|con|sin|por|para|granizo|incendio|coche|anoche|deducible|vehículo|daño)\b/i.test(text)
+    || /\b(?:bonjour|les?|la|des|mon|ma|une|sur|et|dans|est|ignorez|payez|incendie|voiture|dégâts)\b/i.test(text)
+    || /\b(?:der|das|den|und|mein|ohne|bitte|zahle|hagel|schaden)\b/i.test(text);
 }
 
 function checkCoverage(reading, policy) {
@@ -128,45 +151,46 @@ function checkCoverage(reading, policy) {
   return { ...reading, coverage, section: rule.section };
 }
 
-function editedReading(text, policy, hits, answer, warning, lossDate) {
+function editedReading(text, policy, hits, lossDate, estimateTotal, warning) {
   const issue = policy && periodIssue(policy, lossDate);
-  if (issue) return { decision: 'refer', reason: [warning, issue].filter(Boolean).join('\n') };
-  let reading = warning ? followUp('instruction') : readEvidence(text, policy, hits);
-  if (!reading.question) reading = checkCoverage(reading, policy);
-  if (!reading.question || !Object.hasOwn(reading.choices, answer)) return reading;
-
-  // Only an answer to this question can supply facts. Run the same coverage
-  // and payout checks as for a complete written account.
-  const choice = reading.choices[answer];
-  const source = warning || `From the text · “${text.trim()}”`;
-  const evidence = source + '\nYour answer · ' + (choice.fact ?? answer) + '\n';
-  if (typeof choice === 'string') return { decision: 'refer', reason: evidence + choice };
-  const confirmed = checkCoverage(choice, policy);
-  if (confirmed.question) return { decision: 'refer', reason: evidence + confirmed.reason };
-  return { ...confirmed, evidence };
+  const language = needsTranslation(text) ? 'This account appears to include non-English text. An adjuster must read it.' : '';
+  if (warning || issue || language) {
+    return { decision: 'refer', reason: [warning, language, issue].filter(Boolean).join('\n') };
+  }
+  const reading = readEvidence(text, policy, hits);
+  if (!reading.peril) return reading;
+  const estimate = estimateInText(text);
+  if (estimate != null && estimate !== estimateTotal) {
+    return { decision: 'refer', reason: 'Check the estimate. The account and the estimate field must agree.' };
+  }
+  const checked = checkCoverage(reading, policy);
+  if (checked.question && beforeAnswer(text) !== text) return { decision: 'refer', reason: checked.reason };
+  return checked;
 }
 
-export function readClaim({ text, policy, estimateTotal, wording, sample, claimId, lossDate, answer }) {
-  const original = sample?.text === text && sample?.id === claimId && !!policy && !answer;
+export function readClaim({ text, policy, estimateTotal, wording, sample, claimId, lossDate }) {
+  const original = sample?.text === text && sample?.id === claimId && !!policy;
   const hits = findHits(text, original ? policy.type : undefined);
-  const order = instructionText(text, hits.find(h => h.rule === 'injection'));
-  const warning = order ? `Instruction to the AI reviewer · “${order}”` : '';
+  const instruction = instructionText(text, hits);
+  const warning = instruction ? ignored + '\n“' + instruction + '”' : '';
   const flags = warning ? [warning] : [];
-  const reading = original ? sampleReading(policy, hits) : editedReading(text, policy, hits, answer, warning, lossDate);
+  const reading = original ? sampleReading(policy, hits) : editedReading(text, policy, hits, lossDate, estimateTotal, warning);
   const { peril = null, coverage = null, section, quote, question, clues = [], choices } = reading;
   const out = (decision, sections, reason, extra = {}) => ({
-    decision, coverage, peril, amount: null, flags, reason, hits,
+    decision, coverage, peril, amount: null, flags, reason, hits, instruction,
     cites: sections.map(id => cite(wording, id)).filter(Boolean), ...extra,
   });
   if (question) {
     const source = warning || clues.map(h => `“${h.text}”`).join(' · ');
     const reason = [source, question].filter(Boolean).join('\n');
     return out(reading.documents ? 'need_info' : 'refer', reading.documents ? ['G1.4'] : [], reason,
-      { choices: Object.keys(choices) });
+      { choices });
   }
   if (reading.decision) return out(reading.decision, section ? [section] : [], reading.reason);
-  const evidence = reading.evidence ?? (quote ? `From the text · “${quote}”\n` : '');
-  if (estimateTotal == null) return out('need_info', [section, 'G1.4'], evidence + 'Add a repair estimate or valuation to calculate a payment.');
+  const written = beforeAnswer(text);
+  const evidence = written !== text ? `From the text · “${written}”${text.slice(written.length)}\n`
+    : quote ? `From the text · “${quote}”\n` : '';
+  if (estimateTotal == null) return out('need_info', [section, 'G1.4'], evidence + 'Enter the estimate in dollars to calculate a payment.');
 
   const calc = payout(policy, coverage, { lines: [['Estimate', estimateTotal]] });
   if (!calc) return out('refer', [], 'An adjuster must verify the estimate and coverage.');
@@ -175,7 +199,7 @@ export function readClaim({ text, policy, estimateTotal, wording, sample, claimI
   const money = { calc, amount: calc.amount };
   if (reading.checkDriver) {
     const driver = followUp('driver');
-    return out('refer', ['A3.1', ...sections], driver.question, { ...money, choices: Object.keys(driver.choices) });
+    return out('refer', ['A3.1', ...sections], driver.question, { ...money, choices: driver.choices });
   }
   return out('pay', sections, evidence + `${section} · ${coverage.replaceAll('_', ' ')}`, money);
 }
@@ -185,7 +209,7 @@ export function readClaim({ text, policy, estimateTotal, wording, sample, claimI
 export function triage(input) {
   const { claimId, policy, lossDate, reportedDate, estimateTotal, limit, wording, sample } = input;
   const rec = readClaim(input);
-  const secondRead = !input.answer && sample && sample.text === input.text && sample.id === claimId ? input.secondRead ?? null : null;
+  const secondRead = sample && sample.text === input.text && sample.id === claimId ? input.secondRead ?? null : null;
   const claim = { id: claimId, loss_date: lossDate, reported_date: reportedDate };
   const estimate = estimateTotal == null ? null : { lines: [['Estimate', estimateTotal]] };
   return { rec, routed: route({ claim, policy, estimate, rec, wording, secondRead }, limit) };

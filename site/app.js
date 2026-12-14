@@ -43,8 +43,8 @@ function setupShop(data, scores, compare) {
     const { action } = replay(data, runs[i], repairId);
     const hold = action === 'adjuster';
     $('headline').innerHTML = hold
-      ? `A ${money(sensor)} sensor flag sent this ${amount} claim to an adjuster.`
-      : `With a ${money(sensor)} sensor note, the ${amount} claim went ahead.`;
+      ? `A ${money(sensor)} sensor flag held a ${amount} payment request.`
+      : `A ${money(sensor)} sensor note let the ${amount} payment request proceed.`;
     $('shop').classList.toggle('hold', hold);
     $('run').textContent = scores[i].label;
     $('sensor').textContent = (hold ? '⚑ Flag' : '✎ Note') + ' · ' + money(sensor) + ' sensor ＋';
@@ -63,9 +63,12 @@ function setupShop(data, scores, compare) {
   let next = 0;
   let timer;
   function advance() {
-    if (next === frames.length) return stop();
+    if (next === frames.length) {
+      showRun(0);
+      return stop();
+    }
     frames[next++]();
-    timer = setTimeout(advance, next === fork + 1 ? 2300 : 550);
+    timer = setTimeout(advance, next > fork ? 1450 : 400);
   }
   function pause() {
     clearTimeout(timer);

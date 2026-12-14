@@ -1,6 +1,6 @@
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const money = n => '$' + n.toLocaleString('en-CA');
+export const money = n => '$' + n.toLocaleString('en-CA', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 export const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 export const propose = rec => ({ pay: 'Pay', deny: 'Deny', need_info: 'Ask for documents', refer: 'Refer' })[rec.decision]
   + (rec.amount == null ? '' : ' ' + money(rec.amount));

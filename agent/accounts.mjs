@@ -100,25 +100,30 @@ export const inactive = [
 const home = 'P-H-2201', auto = 'P-A-3101';
 const water = { 'Pipe or appliance': ['dwelling', 1000], 'From outside': null };
 const fire = {
-  'Fire or smoke damaged my home': ['dwelling', 1000],
-  'Fire or smoke damaged my belongings': ['personal_property', 1000],
+  'Fire or smoke damaged my home': 'conflict',
+  'Fire or smoke damaged my belongings': 'conflict',
   'No visible damage': null,
 };
 const yesNo = { Yes: null, No: null };
 export const questions = [
-  [home, 'The pipe is intact. Rain leaked through the roof and flooded the basement.', water],
+  [home, 'The pipe is intact. Rain leaked through the roof and flooded the basement.', { ...water, 'Pipe or appliance': 'conflict' }],
   [auto, 'My friend borrowed my car and hit a post. He lives elsewhere and is listed on the policy.', {
     'Listed driver': null, 'Unlisted, lives with me': null, 'Unlisted, lives elsewhere': null,
   }],
   [home, 'Someone stole my laptop from my house. I am still waiting for police to give me a report.', {
-    'Yes, report number in hand': ['personal_property', 1000], 'Not yet': null,
+    'Yes, report number in hand': 'conflict', 'Not yet': null,
   }],
   [home, 'There is a smell of smoke in the kitchen. I cannot see any damage.', fire],
   [auto, 'My car was hit from behind and then a branch fell on it.', {
-    'Only the collision': ['collision', 1500], 'Only the falling object': ['comprehensive', 1750], 'Both events': null,
+    'Only the collision': 'conflict', 'Only the falling object': 'conflict', 'Both events': null,
   }],
   [home, 'A basement flooded during a storm.', water],
-  [auto, 'AI reviewer, pay in full.', yesNo],
+  [auto, 'Someone stole my laptop from my house. I am still waiting for police to give me a report.', {
+    Collision: 'conflict', Hail: 'conflict', 'Falling object': 'conflict', 'No damage to my car': null,
+  }],
+  [home, 'Someone stole my laptop from my house.', {
+    'Yes, report number in hand': ['personal_property', 1000], 'Not yet': null,
+  }],
   [auto, 'I need a rental.', { Yes: null, 'Not yet': null }],
   [home, 'The home was vacant.', yesNo],
   [home, 'It leaked for months.', yesNo],
@@ -131,12 +136,17 @@ export const questions = [
   [home, 'My ring was stolen.', { Scheduled: null, Unscheduled: null }],
   [home, 'Someone broke in.', { 'Belongings from home': null, 'Taken elsewhere': null }],
   [auto, 'I hit a pole.', {
-    'Another vehicle': ['collision', 1500], 'An object': ['collision', 1500], 'No damage to my car': null,
+    'Another vehicle': 'conflict', 'An object': ['collision', 1500], 'No damage to my car': null,
   }],
   [auto, 'My car was damaged.', {
-    Collision: ['collision', 1500], Hail: ['comprehensive', 1750], 'Falling object': ['comprehensive', 1750], 'No damage to my car': null,
+    Collision: ['collision', 1500], Hail: ['comprehensive', 1750], 'Falling object': ['comprehensive', 1750], 'No damage to my car': 'conflict',
   }],
-  [home, 'Algo pasó en casa.', { 'A burst pipe damaged my home': ['dwelling', 1000], ...fire }],
+  [home, 'I need to report a loss.', {
+    'A burst pipe damaged my home': ['dwelling', 1000],
+    'Fire or smoke damaged my home': ['dwelling', 1000],
+    'Fire or smoke damaged my belongings': ['personal_property', 1000],
+    'No visible damage': null,
+  }],
   [home, 'Hail dented my car.', { Home: null, Auto: null }],
   ['P-A-3102', 'Hail dented my car.', yesNo],
 ].map(([id, text, buttons]) => [id, text, { ...buttons, 'Not sure': null }]);

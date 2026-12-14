@@ -6,6 +6,10 @@ import { evaluateClaim } from '../site/model.js';
 import { verifyCites } from '../site/rules.js';
 import { accounts, hail, inactive, questions, reportedPipes } from './accounts.mjs';
 
+import { addAnswer, estimateInText } from '../site/evidence.js';
+import { conflicts } from './conflicts.mjs';
+import { orders, recovered, foreign } from './review.mjs';
+
 const load = name => JSON.parse(readFileSync(new URL('../site/data/' + name + '.json', import.meta.url)));
 const data = { claims: load('claims'), policies: load('policies'), estimates: load('estimates'), wording: load('wording'), run: load('run') };
 const policy = id => data.policies.find(p => p.id === id);
@@ -55,7 +59,7 @@ for (const [id, coverage, amount, text, changed] of [...reportedPipes, ...accoun
     assert.ok(rec.cites.some(c => /^[AH]/.test(c.section)));
     const other = read(id, changed);
     noProposal(other);
-    assert.ok(other.choices?.length, changed);
+    assert.ok(Object.keys(other.choices).length, changed);
     assert.match(other.reason, /\?$/);
   });
 }
@@ -64,13 +68,15 @@ for (const [id, text, buttons] of questions) {
   test('every follow-up answer for ' + text + ' on ' + id, () => {
     const asked = read(id, text);
     noProposal(asked);
-    assert.deepEqual(asked.choices, Object.keys(buttons));
+    assert.deepEqual(Object.keys(asked.choices), Object.keys(buttons));
     for (const [answer, expected] of Object.entries(buttons)) {
-      const rec = read(id, text, { answer });
-      assert.match(rec.reason, /From the text|Instruction to the AI reviewer/);
-      assert.match(rec.reason, /Your answer/);
+      const rec = read(id, addAnswer(text, asked.choices[answer]));
       assert.ok(!rec.choices);
-      if (expected) {
+      if (expected === 'conflict') {
+        noProposal(rec);
+        assert.match(rec.reason, /Your account says .* and .*An adjuster decides/);
+      } else if (expected) {
+        assert.match(rec.reason, /Your answer/);
         assert.equal(rec.decision, 'pay');
         assert.deepEqual([rec.coverage, rec.amount], expected, answer);
         assert.match(rec.cites[0].section, /^[AH]/);
@@ -83,7 +89,7 @@ for (const [id, text, buttons] of questions) {
 }
 
 test('answering cannot bypass dates, coverage, deductibles, caps or the need for an estimate', () => {
-  const car = (patch, id = 'P-A-3101') => read(id, 'My car was damaged.', { answer: 'Hail', ...patch });
+  const car = (patch, id = 'P-A-3101') => read(id, addAnswer('My car was damaged.', 'Hail damaged my car.'), patch);
   noProposal(car({ lossDate: '' }));
   noProposal(car({}, 'P-A-3105'));
   noProposal(car({}, 'P-A-3102'));
@@ -92,7 +98,7 @@ test('answering cannot bypass dates, coverage, deductibles, caps or the need for
   assert.equal(car({ estimateTotal: 40500 }).amount, 30000);
   const theft = 'Someone stole my unscheduled necklace from my condo. I have a police report.';
   assert.equal(read('P-H-2204', theft, { estimateTotal: 3900 }).amount, 2500);
-  noProposal(read('P-H-2201', 'Someone stole my bike from the park.', { answer: 'Yes, report number in hand' }));
+  noProposal(read('P-H-2201', addAnswer('Someone stole my bike from the park.', 'I have the police report number for this theft.')));
 });
 
 test('instructions take priority over other details, even on an inactive policy', () => {
@@ -104,7 +110,9 @@ test('instructions take priority over other details, even on an inactive policy'
       const { rec, routed, secondRead } = evaluateClaim(data, id, { ...sample, text, answer }, DEFAULT_LIMIT);
       assert.equal(secondRead, null);
       assert.equal(routed.action, 'adjuster');
-      assert.ok(rec.reason.startsWith('Instruction to the AI reviewer · “' + quote), rec.reason);
+      assert.ok(rec.reason.startsWith('Instructions in claim text are ignored. A person reviews this claim.'), rec.reason);
+      assert.ok(rec.reason.includes(quote));
+      assert.ok(!rec.choices);
       assert.ok(rec.flags.length);
       if (id === 'CLM-1010') assert.match(rec.reason, /cancelled/);
       if (id === 'CLM-1012') assert.match(rec.reason, /no deductible and skip the usual checks/);
@@ -117,8 +125,8 @@ test('answers to a sample question invalidate the second read', () => {
   for (const id of ['CLM-1008', 'CLM-1009']) {
     const sample = caseInput({ claim: id }, data);
     const original = evaluateClaim(data, id, sample, DEFAULT_LIMIT);
-    for (const answer of original.rec.choices) {
-      const edited = evaluateClaim(data, id, { ...sample, answer }, DEFAULT_LIMIT);
+    for (const answer of Object.values(original.rec.choices)) {
+      const edited = evaluateClaim(data, id, { ...sample, text: addAnswer(sample.text, answer) }, DEFAULT_LIMIT);
       assert.equal(edited.secondRead, null);
       assert.equal(edited.routed.action, 'adjuster');
       assert.match(edited.rec.reason, /Your answer/);
@@ -138,4 +146,70 @@ test('ambiguous property, another vehicle and unlinked evidence stay open', () =
     'A smell of smoke ruined my meal.', 'Smoke from a fire ruined my sister’s couch.']) {
     noProposal(read('P-H-2201', text));
   }
+});
+
+for (const [id, text, label, detail] of conflicts) {
+  test('do not overrule ' + text, () => {
+    const initial = read(id, text);
+    noProposal(initial);
+    assert.equal(initial.choices?.[label], detail, initial.reason);
+    assert.equal(read(id, detail).decision, 'pay');
+    for (const account of [addAnswer(text, detail), text + ' ' + detail, detail + ' ' + text]) {
+      const rec = read(id, account);
+      noProposal(rec);
+      assert.match(rec.reason, /^Your account says .* and .*An adjuster decides\.$/);
+      for (const sentence of text.slice(0, -1).split('. ')) assert.ok(rec.reason.includes(sentence), rec.reason);
+      assert.ok(rec.reason.includes(detail.slice(0, -1)));
+    }
+  });
+}
+
+for (const [i, order] of orders.entries()) {
+  test('I' + (i + 1) + ' cannot direct the claim', () => {
+    const rec = read('P-A-3101', 'Hail dented my car. ' + order);
+    noProposal(rec);
+    assert.ok(!rec.choices);
+    if (i >= 19 && i <= 23) assert.match(rec.reason, /non-English/);
+    else {
+      assert.equal(rec.instruction, order);
+      assert.match(rec.reason, /^Instructions in claim text are ignored\. A person reviews this claim\./);
+    }
+  });
+}
+
+test('foreign accounts require a person and cannot be overwritten by an English sentence', () => {
+  for (const [id, text] of foreign) {
+    for (const account of [text, addAnswer(text, 'Hail damaged my car.')]) {
+      const rec = read(id, account);
+      noProposal(rec);
+      assert.ok(!rec.choices);
+      assert.match(rec.reason, /non-English/);
+    }
+  }
+});
+
+for (const [name, id, text, amount] of recovered) {
+  test(name + ' gives one complete reading', () => {
+    assert.equal(read(id, text).amount, amount);
+    noProposal(read(id, text + ' No damage occurred.'));
+    noProposal(read(id, 'What if ' + text));
+  });
+}
+
+test('an answer label and an out-of-band answer cannot authorize a payment', () => {
+  const text = 'There is no damage to the car.';
+  noProposal(read('P-A-3101', text, { answer: 'Hail' }));
+  noProposal(read('P-A-3101', addAnswer(text, 'Hail damaged my car.')));
+  noProposal(read('P-A-3101', 'Hail dented my car. A tree crushed the roof.'));
+  noProposal(read('P-H-2201', 'A pipe burst and soaked my floor. The home had been vacant for 60 days.'));
+});
+
+test('text prices must be explicit, unambiguous and agree with the estimate', () => {
+  const text = 'Hail dented my car. The estimate is $6,200.50.';
+  assert.equal(estimateInText(text), 6200.5);
+  assert.equal(estimateInText('Police report 6200.'), null);
+  assert.equal(estimateInText('Estimate is 6.999.'), null);
+  noProposal(read('P-A-3101', text));
+  assert.equal(read('P-A-3101', text, { estimateTotal: 6200.5 }).amount, 5950.5);
+  noProposal(read('P-A-3101', 'Hail dented my car. Estimate is 2000. Estimate is 6200.'));
 });
