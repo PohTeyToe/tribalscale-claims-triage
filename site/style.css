@@ -47,6 +47,7 @@ nav a {padding:14px 0}
 nav a:hover {text-decoration:underline}
 #shop {padding:24px 0 34px; --signal:var(--green); --wash:var(--mint)}
 .context {display:flex; align-items:center; justify-content:center; gap:16px; font-size:14px}
+.context q {font-weight:520}
 .context span {border-left:1px solid #b4b4b4; padding-left:16px}
 .source {font-weight:600; text-decoration:none}
 .source:hover {text-decoration:underline}
@@ -115,6 +116,7 @@ textarea {position:relative; background:transparent}
 #backdrop {position:absolute; inset:0; margin:0; pointer-events:none; color:transparent; scrollbar-width:none}
 mark {background:var(--yellow); color:inherit}
 mark.alert {background:#ffb094}
+#defaults {margin-bottom:12px}
 .fields {display:grid; gap:14px; margin:0 0 16px; grid-template-columns:repeat(3,minmax(0,1fr))}
 .fields label:first-child {grid-column:span 3}
 .act,.pass {background:var(--mint); color:var(--green)}
@@ -145,13 +147,18 @@ dialog label,dialog blockquote {margin-block:20px}
 .limit label {font-size:18px; letter-spacing:-.02em; font-weight:520}
 output {font-weight:750; display:inline-block; padding-inline:5px; background:var(--yellow)}
 input[type=range] {flex:1; accent-color:var(--ink); min-height:44px}
+#board-preview {display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 16px; background:var(--yellow); margin-bottom:14px; border-radius:4px}
+#board-preview button {flex-shrink:0}
 #trays {align-items:stretch; margin:0 0 20px}
 .tray {border:1px solid; box-shadow:0 5px currentColor}
 .tray h3 {margin-bottom:15px}
 .tray button {position:relative; border:1px solid; margin:10px 6px 4px 0; background:var(--paper); font-size:14px}
 .tray button:before {content:''; position:absolute; background:inherit; border:1px solid; border-bottom:none; width:43%; left:-1px; top:-6px; height:6px; border-radius:4px 5px 0 0}
-.tray button:hover,.tray [aria-pressed=true] {background:var(--yellow); color:var(--ink)}
+.tray button:hover,#board-preview[hidden]+#trays [aria-pressed=true] {background:var(--yellow); color:var(--ink)}
+.tray .moved {background:var(--yellow); color:var(--ink); box-shadow:0 3px var(--ink)}
 #lab {background:#fff6ad}
+#impact {margin-top:12px; font-weight:600}
+#impact a {display:inline-block; margin-left:6px}
 #fix {background:var(--ink); color:white}
 #fix:disabled {opacity:.42; cursor:default}
 .bench {margin-top:32px; grid-template-columns:2fr 3fr; gap:50px}
@@ -248,6 +255,7 @@ footer .spread>a {white-space:nowrap}
   #sensor {font-size:clamp(12px,2.5vw,18px); min-height:34px; padding:3px 6px; top:80%}
   #sensor:after {height:6.2vw}
   .context {text-align:center; flex-wrap:wrap; gap:4px 9px}
+  .context q {width:100%; order:2; letter-spacing:-.025em}
   .context span {padding-left:9px}
   .sketch {width:65px; height:58px}
   #text {height:211px}

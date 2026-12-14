@@ -136,7 +136,7 @@ export function route({ claim, policy, estimate, rec, wording, secondRead, mode 
     add('claim', false, 'Claim ID', 'The proposal does not match this claim.');
   }
   const replay = mode === 'replay' && sameClaim(claim, rec) && secondRead === undefined;
-  if (!replay && (rec.decision === 'pay' || rec.decision === 'need_info')) {
+  if (!replay && (!secondRead || rec.decision === 'pay' || rec.decision === 'need_info')) {
     const mismatch = compareReads(claim, rec, secondRead);
     add('second', !mismatch, 'Independent proposal', mismatch || (rec.decision === 'pay'
       ? `Both propose ${money(rec.amount)} under ${rec.coverage.replaceAll('_', ' ')}.`

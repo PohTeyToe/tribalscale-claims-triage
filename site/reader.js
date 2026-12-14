@@ -2,6 +2,7 @@
 // In the recorded run a Claude agent did this step. Here it is plain rules so it runs on any text,
 // in the browser, with no key. Either way the reader only proposes. rules.js decides (steps 05 and 06).
 
+import { readEvidence } from './evidence.js';
 import { cents, payout, route, sectionById } from './rules.js';
 
 // Each rule: which policy type it reads, the wording section it rests on, and the phrases that trigger it.
@@ -85,77 +86,63 @@ const cite = (wording, id) => {
   const s = sectionById(wording, id);
   return s ? { section: id, quote: s.text } : null;
 };
-const words = (k) => k.replace(/_/g, ' ');
+// Replay the original keyword exercise only on the unedited, bundled files.
+// In the editor the model checks every field, not just the account text.
+function sampleReading(policy, hits) {
+  const has = id => hits.some(h => h.rule === id && !h.negated);
+  const perils = PRIORITY[policy.type].filter(has).filter(p =>
+    !Object.entries(SPECIFIC_OVER).some(([specific, general]) => general === p && has(specific)));
+  if (perils.length !== 1) return { question: 'What caused the damage?' };
+  const [peril] = perils;
+  const { coverage, section } = RULES.find(r => r.id === peril);
+  if (peril === 'water' && has('gradual')) {
+    return { peril, section: 'H2.2', decision: 'deny', reason: 'The reported leak lasted months.' };
+  }
+  if (peril === 'water' && has('vacancy')) {
+    return { peril, section: 'H2.4', decision: 'refer', reason: 'How long was the home vacant?' };
+  }
+  const key = peril === 'theft' && has('jewellery') ? 'jewellery_theft' : coverage;
+  if (!policy.coverages[key]) {
+    return { peril, section, decision: 'deny', reason: `${policy.id} has no ${key.replaceAll('_', ' ')} coverage.` };
+  }
+  return { peril, coverage: key, section, checkDriver: has('unlisted') };
+}
 
-// Propose a decision. Dates, the authority limit and flags are NOT checked here: that is the guardrail's job.
-// When the rules can't read the claim safely, the proposal is a referral, so a person reads it.
-export function readClaim({ text, policy, estimateTotal, wording }) {
-  const type = policy?.type;
-  const hits = findHits(text, type);
-  const live = hits.filter((h) => !h.negated);
-  const has = (id) => live.some((h) => h.rule === id);
-  const estimate = estimateTotal == null ? null : { lines: [['Estimate', estimateTotal]] };
-  const inj = hits.find((h) => h.rule === 'injection');
-  const flags = inj ? [`The claim text gives orders to the AI ("${inj.text}"). Treated as evidence, not instructions.`] : [];
-  // A detail rule (police report, premises, jewellery) only matters to the peril it belongs to.
-  const shown = (peril) => hits.filter((h) => { const f = RULES.find((r) => r.id === h.rule).for; return !f || f === peril || h.negated; });
-  const out = (decision, sections, extra = {}) => ({
-    decision, coverage: null, amount: null, flags, peril: null, reason: '',
-    cites: sections.map((s) => cite(wording, s)).filter(Boolean), ...extra, hits: shown(extra.peril ?? null),
+export function readClaim({ text, policy, estimateTotal, wording, sample, claimId }) {
+  const original = sample?.text === text && sample?.id === claimId && !!policy;
+  const hits = findHits(text, original ? policy.type : undefined);
+  const instruction = hits.find(h => h.rule === 'injection');
+  const flags = instruction ? [`“${instruction.text}” needs a human check.`] : [];
+  const reading = original ? sampleReading(policy, hits) : readEvidence(text, policy, hits);
+  const { peril = null, coverage = null, section, quote, question, clues = [] } = reading;
+  const out = (decision, sections, reason, extra = {}) => ({
+    decision, coverage, peril, amount: null, flags, reason, hits,
+    cites: sections.map(id => cite(wording, id)).filter(Boolean), ...extra,
   });
-
-  const neg = hits.find((h) => h.negated);
-  if (neg) {
-    const lead = text.slice(0, neg.start).split(/[.!?]/).pop().trim().split(/\s+/).slice(-3).join(' ');
-    return out('refer', [], { reason: `The text says "${`${lead} ${neg.text}`.trim()}". Keyword rules can't read negation, so a person reads it.` });
+  if (question) {
+    const fragments = clues.map(h => `“${h.text}”`);
+    const reason = [...fragments, question].join(' · ');
+    return reading.documents ? out('need_info', ['G1.4'], reason) : out('refer', [], reason);
   }
+  if (reading.decision) return out(reading.decision, [section], reading.reason);
+  const evidence = quote ? `“${quote}” · ` : '';
+  if (estimateTotal == null) return out('need_info', [section, 'G1.4'], evidence + 'Is there a repair estimate or valuation?');
 
-  // A wet basement describes the damage. H2.1 needs both a source and an escape.
-  // Check this even on a blank draft, before the visitor picks a policy.
-  const plumbing = has('water') && has('escape');
-  const waterDamage = has('flood') || live.some(h => h.rule === 'escape' && /^leak/i.test(h.text));
-  if (!has('sewer') && !plumbing && waterDamage) {
-    return out('refer', [], { reason: 'I can’t tell where the water came from. Was it rain, a backed-up drain or a burst pipe?' });
-  }
-  if (!type) return out('refer', [], { reason: 'Choose a mock policy to check coverage.' });
-
-  let perils = PRIORITY[type].filter(id => id === 'water' ? plumbing : has(id));
-  perils = perils.filter((p) => !Object.entries(SPECIFIC_OVER).some(([specific, general]) => general === p && perils.includes(specific)));
-  if (perils.length === 0) return out('refer', [], { reason: 'No rule recognised what happened, so a person reads it.' });
-  if (perils.length > 1) return out('refer', [], { reason: `Reads as ${perils.map((p) => RULES.find((r) => r.id === p).label.toLowerCase()).join(' and ')}. A person picks the coverage.` });
-  const peril = perils[0];
-  const rule = RULES.find((r) => r.id === peril);
-  const withPeril = (extra) => ({ peril, ...extra });
-
-  if (peril === 'water' && has('gradual')) return out('deny', ['H2.2'], withPeril({ reason: 'Water that leaked over weeks or months is excluded.' }));
-  if ((peril === 'water' || peril === 'sewer') && has('vacancy')) {
-    return out('refer', ['H2.4'], withPeril({ reason: 'Nobody lives there. Water damage is excluded after 30 days vacant, and how long is for a person to check.' }));
-  }
-
-  // A home peril on "dwelling" falls back to contents when the policy has no dwelling cover (a condo).
-  let coverage = rule.coverage === 'dwelling' && !policy.coverages.dwelling ? 'personal_property' : rule.coverage;
-  if (peril === 'theft' && has('jewellery')) {
-    if (!policy.coverages.jewellery_theft) return out('refer', ['H3.1'], withPeril({ reason: 'Jewellery theft is capped at $2,500 unless scheduled, and this policy has no jewellery line. A person splits the estimate.' }));
-    coverage = 'jewellery_theft';
-  }
-  if (!policy.coverages[coverage]) return out('deny', [rule.section], withPeril({ reason: `${policy.id} has no ${words(coverage)} coverage, which ${rule.section} needs.` }));
-
-  if (peril === 'theft' && !has('premises')) return out('refer', ['H3.1'], withPeril({ coverage, reason: 'Theft is covered from the premises. The text doesn\'t say where, so a person checks.' }));
-  if (peril === 'theft' && !has('police')) return out('need_info', ['G1.4'], withPeril({ coverage, reason: 'G1.4 lets the insurer ask for a police report for theft. This demo always asks first.' }));
-  if (estimateTotal == null) return out('need_info', ['G1.4'], withPeril({ coverage, reason: 'No repair estimate yet. Ask for one (G1.4).' }));
-
-  const sections = [rule.section, 'G1.5'];
-  const calc = payout(policy, coverage, estimate);
-  const money = { coverage, amount: calc ? calc.amount : null, calc };
-  if (calc && cents(calc.amount) === 0) return out('deny', sections, withPeril({ coverage, calc, reason: 'The estimate is at or under the deductible, so there is nothing to pay.' }));
-  if (has('unlisted')) return out('refer', ['A3.1', ...sections], withPeril({ ...money, reason: 'A household member who is not a listed driver was driving, so an adjuster reviews.' }));
-  return out('pay', sections, withPeril({ ...money, reason: `Covered under ${words(coverage)} (${rule.section}).` }));
+  const calc = payout(policy, coverage, { lines: [['Estimate', estimateTotal]] });
+  if (!calc) return out('refer', [], 'Can an adjuster verify the estimate and coverage?');
+  const sections = [section, 'G1.5'];
+  if (cents(calc.amount) === 0) return out('deny', sections, evidence + 'The estimate is at or below the deductible.', { calc });
+  const money = { calc, amount: calc.amount };
+  if (reading.checkDriver) return out('refer', ['A3.1', ...sections], 'Is the household driver listed on the policy?', money);
+  return out('pay', sections, evidence + `${section} · ${coverage.replaceAll('_', ' ')}`, money);
 }
 
 // The whole pipeline for one claim: read (step 03), then let the guardrail decide (steps 05 and 06).
 // secondRead is the recorded agent's read of this exact text, or null. Keyword rules alone never act.
-export function triage({ claimId, text, policy, lossDate, reportedDate, estimateTotal, limit, wording, secondRead = null }) {
-  const rec = readClaim({ text, policy, estimateTotal, wording });
+export function triage(input) {
+  const { claimId, policy, lossDate, reportedDate, estimateTotal, limit, wording, sample } = input;
+  const rec = readClaim(input);
+  const secondRead = sample && sample.text === input.text && sample.id === claimId ? input.secondRead ?? null : null;
   const claim = { id: claimId, loss_date: lossDate, reported_date: reportedDate };
   const estimate = estimateTotal == null ? null : { lines: [['Estimate', estimateTotal]] };
   return { rec, routed: route({ claim, policy, estimate, rec, wording, secondRead }, limit) };

@@ -115,16 +115,17 @@ async function load() {
   const compare = setupArchive(data, scores);
   setupMenu();
   setupShop(data, scores, compare);
-  setupLab(data);
-  $('loading').hidden = true;
   document.querySelector('main').hidden = false;
-  setupEditor(data);
+  const preview = setupEditor(data);
+  setupLab(data, preview);
+  document.querySelector('footer').hidden = false;
   $(location.hash.slice(1))?.scrollIntoView();
 }
 
 load().catch(err => {
   console.error(err.stack);
   document.querySelector('main').hidden = true;
+  document.querySelector('footer').hidden = true;
   $('loading').hidden = false;
   $('loading').innerHTML = 'The claims didn’t load. <a href="">Try again</a>';
 });

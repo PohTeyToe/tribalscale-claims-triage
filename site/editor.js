@@ -68,7 +68,7 @@ function showResult(input, result) {
   const { policy, estimateTotal } = input;
   const { calc } = rec;
   const first = routed.failed[0];
-  const reason = rec.decision === 'deny' || rec.decision === 'refer'
+  const reason = !secondRead || rec.decision === 'deny' || rec.decision === 'refer'
     ? rec.reason : first?.detail ?? (rec.decision === 'pay' ? 'Both reads agree.' : rec.reason);
   $('result').innerHTML = `${illustration(rec)}<p class="eyebrow">Proposed · ${propose(rec)}</p><h3>${routed.actionLabel}</h3><p>${esc(reason)}</p>`;
   const sections = [
@@ -76,7 +76,7 @@ function showResult(input, result) {
     `<p>${policy ? `${policy.id} · ${policy.type} · ${policy.period_start} to ${policy.period_end}
       ${policy.cancelled_on ? ' · Cancelled ' + policy.cancelled_on : ''}` : 'No policy selected'}</p>
       <p>${estimateTotal == null ? 'No estimate' : 'Estimate ' + money(estimateTotal)} · Local mock files</p>`,
-    `<p>Keyword rules read your text in this browser.</p>
+    `<p>${secondRead ? 'Keyword rules read the original sample.' : 'Only a complete statement can support a proposal. An isolated word can prompt a question.'}</p>
       <p>${secondRead ? 'Recorded second read · ' + propose(secondRead) : 'No second read. A person must review this claim.'}</p>
       ${rec.cites.map(c => `<blockquote>${c.section} · ${esc(c.quote)}</blockquote>`).join('')}`,
     `<p><b>${propose(rec)}</b> · ${esc(rec.reason)}</p>
@@ -87,20 +87,21 @@ function showResult(input, result) {
   sections.forEach((html, i) => { $('steps').children[i].lastElementChild.innerHTML = html; });
 }
 
-function renderTrays(results, selected) {
-  const before = new Map([...$('trays').querySelectorAll('button')].map(b => [b.dataset.id, b.getBoundingClientRect()]));
+function renderTrays(results, selected, moved) {
+  const previousLane = new Map([...$('trays').querySelectorAll('button')].map(b =>
+    [b.dataset.id, b.parentElement.className]));
   $('trays').innerHTML = ['act', 'adjuster'].map(action => {
     const files = Object.keys(results).filter(id => results[id]?.routed.action === action);
     return `<div class="tray ${action}"><h3>${action === 'act' ? 'Goes ahead alone' : 'To a person'} · ${files.length}</h3>
-      ${files.map(id => `<button aria-pressed="${id === selected}" data-id="${id}">${names[id]}${results[id].rec.decision === 'pay' ? ' · ' + money(results[id].rec.amount) : ''}</button>`).join('') || 'Empty'}</div>`;
+      ${files.map(id => `<button aria-pressed="${id === selected}" data-id="${id}"${moved.has(id) ? ' class="moved"' : ''}>${moved.has(id) ? 'Moved · ' : ''}${names[id]}${results[id].rec.decision === 'pay' ? ' · ' + money(results[id].rec.amount) : ''}</button>`).join('') || 'Empty'}</div>`;
   }).join('');
   if (reduce.matches) return;
   for (const btn of $('trays').querySelectorAll('button')) {
-    const from = before.get(btn.dataset.id);
-    if (!from) continue;
-    const to = btn.getBoundingClientRect();
-    const dx = from.x - to.x, dy = from.y - to.y;
-    if (dx || dy) btn.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+    const from = previousLane.get(btn.dataset.id);
+    if (!from || from === btn.parentElement.className) continue;
+    // Highlight the destination without sliding a click target over other files.
+    btn.animate([{ backgroundColor: 'var(--yellow)', boxShadow: 'inset 0 0 0 3px currentColor' }, {}],
+      { duration: 550, easing: 'ease-out' });
   }
 }
 
@@ -108,17 +109,41 @@ export function setupEditor(data) {
   const ids = data.claims.map(c => c.id);
   let selected = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : repairId;
   const originals = Object.fromEntries(ids.map(id => [id, caseInput({ claim: id }, data)]));
-  originals.own = newClaim();
+  originals.own = newClaim(data);
   const inputs = structuredClone(originals);
   const results = {};
+  let preview = null;
   setupBook(data.wording);
   $('steps').innerHTML = steps.map(([title, label]) => `<details><summary title="${title}">${label}</summary><div></div></details>`).join('');
   $('claim').innerHTML = claimOptions([...ids, 'own']);
-  $('policy').innerHTML = '<option value="">Choose a policy</option>' + data.policies.map(p => `<option value="${p.id}">${p.type} · ${esc(p.holder)}</option>`).join('');
+  $('policy').innerHTML = data.policies.map(p => `<option value="${p.id}">${p.type} · ${esc(p.holder)} · ${p.id}</option>`).join('');
   const range = $('limit');
   range.min = 0;
   range.max = Math.max(...Object.values(data.key.claims).map(k => cents(k.amount) ?? 0)) / 100;
   range.value = DEFAULT_LIMIT;
+
+  function board() {
+    const rows = { ...results };
+    const moved = new Set();
+    $('board-preview').hidden = $('impact').hidden = !preview;
+    if (preview) {
+      for (const [id, normal] of Object.entries(results)) {
+        if (!normal) continue;
+        rows[id] = evaluateClaim(data, id, inputs[id], range.valueAsNumber, preview.triage);
+        if (rows[id].routed.action !== normal.routed.action) moved.add(id);
+      }
+      const changes = [...moved].map(id =>
+        names[id] + (rows[id].routed.action === 'act' ? ' → automatic' : ' → adjuster'));
+      const summary = changes.length ? changes.join(' · ') + '.' : 'No lane changes at this limit.';
+      $('board-label').textContent = 'Bug preview · ' + preview.title;
+      $('board-note').textContent = summary + ' The editor still uses the original rules.';
+      $('impact').innerHTML = `${esc(summary)} <a href="#queue">See the board ↑</a>`;
+    } else {
+      $('board-note').textContent = 'Select any claim to edit.';
+      $('impact').replaceChildren();
+    }
+    renderTrays(rows, selected, moved);
+  }
 
   function refresh(all = false) {
     const input = inputs[selected];
@@ -132,7 +157,9 @@ export function setupEditor(data) {
     $('try').textContent = edits[selected] ? 'Add “' + edits[selected] + '”' : '';
     showResult(input, results[selected]);
     if (invalid) $('result').textContent = 'Use a nonnegative estimate with at most two decimal places, or clear the field.';
-    renderTrays(results, selected);
+    $('defaults').hidden = selected !== 'own';
+    $('defaults').textContent = `Defaults · ${originals.own.policy.id} and today’s dates.`;
+    board();
   }
 
   function select(id, scroll = false) {
@@ -185,7 +212,8 @@ export function setupEditor(data) {
   };
   $('inspect').onclick = () => { $('estimate-sheet').close(); select(repairId, true); };
   function startClaim(text = '') {
-    inputs.own = { ...newClaim(), text };
+    originals.own = newClaim(data);
+    inputs.own = { ...originals.own, text };
     select('own');
     document.querySelector('.adjust').open = true;
     $('text').focus();
@@ -197,4 +225,5 @@ export function setupEditor(data) {
   $('restore').onclick = () => { range.value = DEFAULT_LIMIT; refresh(true); };
   $('trays').onclick = e => { if (e.target.dataset.id) select(e.target.dataset.id, true); };
   select(selected, location.hash === '#' + selected);
+  return bug => { preview = bug; board(); };
 }

@@ -14,6 +14,7 @@ export const names = {
 };
 export const claimOptions = (ids, showId = false) => ids.map(id => `<option value="${id}">${names[id]}${showId ? ' (' + id + ')' : ''}</option>`).join('');
 export function reveal(el) {
+  for (const a of el.getAnimations()) a.cancel();
   if (!reduce.matches) el.animate([{ transform: 'translateY(6px)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 240 });
 }
 export function illustration(rec) {

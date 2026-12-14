@@ -1,4 +1,4 @@
-import { $, esc, lane, illustration, propose, reveal, names } from './ui.js';
+import { $, esc, lane, illustration, propose, names } from './ui.js';
 import * as engine from './reader.js';
 import { CASES, caseInput, runCases } from './cases.js';
 import { MUTANTS, mutate } from './mutants.js';
@@ -20,7 +20,9 @@ async function buildEngine(m) {
   if (engines[m.id]) return engines[m.id];
   const mutated = mutate(await loadSources(), m);
   const rulesUrl = blobUrl(mutated['rules.js']);
-  const readerUrl = blobUrl(mutated['reader.js'].replace("from './rules.js'", `from '${rulesUrl}'`));
+  const readerUrl = blobUrl(mutated['reader.js']
+    .replace("'./rules.js'", `'${rulesUrl}'`)
+    .replace("'./evidence.js'", `'${new URL('./evidence.js', import.meta.url)}'`));
   try {
     return (engines[m.id] = { mod: await import(readerUrl), line: mutated.line });
   } finally {
@@ -40,13 +42,12 @@ function inspect(result, data) {
     <details><summary>Why this result?</summary>
       ${c.text ? `<blockquote>${esc(c.text)}</blockquote>` : ''}
       <p>${esc(c.why)}</p>
-      <p>Each bug changes one line in a local copy. Tests check the keyword proposal and its route.</p>
+      <p>Each bug changes one line in a local copy. Tests check the proposal and its route.</p>
     </details>`;
   for (const btn of $('cases').children) btn.setAttribute('aria-pressed', btn.dataset.id === c.id);
-  reveal($('test'));
 }
 
-export function setupLab(data) {
+export function setupLab(data, preview) {
   let active;
   let request = 0;
   $('lab-hint').textContent = `${MUTANTS.length} bugs, ${CASES.length} browser tests.`;
@@ -55,6 +56,7 @@ export function setupLab(data) {
     const results = runCases(mod, data);
     const failures = results.filter(r => !r.ok);
     active = bug;
+    preview(bug ? { title: bug.title, triage: mod.triage } : null);
     $('fix').disabled = !bug;
     $('change').hidden = !bug;
     $('change').open = false;
@@ -69,10 +71,9 @@ export function setupLab(data) {
       if (r) inspect(r, data);
     };
     inspect(failures[0] || results[0], data);
-    reveal($('cases'));
   }
   function clear() { request++; render(engine); }
-  $('fix').onclick = clear;
+  $('fix').onclick = $('clear-preview').onclick = clear;
   $('bugs').onclick = async e => {
     const m = MUTANTS.find(b => b.id === e.target.dataset.id);
     if (!m) return;

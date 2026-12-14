@@ -7,6 +7,7 @@
   <meta name="description" content="See how a parking sensor changed an insurance claim. Edit a claim, try TribalScale's public workflow and test the decisions against recorded agent runs.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23ffeb39'/%3E%3Cpath d='m6 16 7 7L26 9' stroke='%231a2029' stroke-width='5' fill='none'/%3E%3C/svg%3E">
   <link rel="preload" as="font" href="font/montserrat-latin-wght-normal.woff2" crossorigin>
+  <link rel="preload" as="image" href="shop.svg">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -17,11 +18,11 @@
   <nav id="pages" aria-label="Demos"><a href="#agent">Recorded runs</a><a href="#lab">Plant a bug</a><a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code ↗</a></nav>
   <a class="primary" href="#editor" id="start">Try a claim <span>↘</span></a>
 </header>
-<p id="loading" class="wrap" role="status">Opening the repair estimate…</p>
+<p hidden id="loading" class="wrap" role="alert"></p>
 <noscript>Turn on JavaScript to run the claim checks in your browser.</noscript>
 <main hidden>
   <section class="wrap" id="shop" aria-labelledby="headline">
-    <div class="context"><a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale’s six steps ↗</a> <span>Mock claim</span></div>
+    <div class="context"><a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale ↗</a> <q>Build AI agents for your workflows with guardrails.</q> <span>Mock claim</span></div>
     <h1 id="headline"></h1>
     <ol id="journey" aria-label="TribalScale’s agentic workflow"></ol>
     <div class="bay" id="bay">
@@ -68,10 +69,11 @@
           <select id="claim"></select>
           <label for="text">Customer’s account</label>
           <p class="small" id="review-note">New or edited claims need human review.</p>
-          <div class="editor"><div id="backdrop" aria-hidden="true"></div><textarea rows="6" id="text" aria-describedby="review-note" spellcheck="false" placeholder="Try “A pipe burst under my sink.”"></textarea></div>
+          <div class="editor"><div id="backdrop" aria-hidden="true"></div><textarea rows="6" id="text" aria-describedby="review-note" spellcheck="false" placeholder="Try “A basement flooded during a storm.”"></textarea></div>
           <p id="compact"></p>
           <button id="try" class="link"></button>
           <details class="adjust"><summary>Policy, estimate &amp; dates</summary>
+          <p class="small" id="defaults" hidden></p>
           <div class="fields">
             <label>Mock policy<select id="policy"></select></label>
             <label>Estimate ($)<input id="estimate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Missing"></label>
@@ -106,8 +108,12 @@
       <input type="range" id="limit" step="100">
       <button id="restore" class="link">Reset limit</button>
     </div>
+    <div id="board-preview" hidden>
+      <strong id="board-label"></strong>
+      <button class="link" id="clear-preview">Remove bug</button>
+    </div>
     <div id="trays"></div>
-    <p class="small">Select any claim to edit.</p>
+    <p class="small" id="board-note">Select any claim to edit.</p>
   </section>
 
   <section id="lab" aria-labelledby="lab-title">
@@ -115,6 +121,7 @@
       <p class="eyebrow">Original mock claims</p>
       <div class="spread"><h2 id="lab-title">Plant a bug.</h2><button id="fix" class="primary">Remove bug ↺</button></div>
       <p id="lab-hint"></p>
+      <p id="impact" role="status" hidden></p>
       <div class="bench">
         <div>
           <div id="bugs"></div>
@@ -142,7 +149,7 @@
     <details id="method"><summary>How the agent was tested</summary><div id="method-text"></div></details>
   </section>
 </main>
-<footer><div class="wrap spread">
+<footer hidden><div class="wrap spread">
   <p>Independent mock demo by <a href="https://github.com/PohTeyToe">Abdallah Safi</a>. Not made with or for TribalScale, and not a test of its systems.</p>
   <a href="#shop">Back to top ↑</a>
 </div></footer>

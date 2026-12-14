@@ -1,4 +1,4 @@
-import { $, claimOptions, esc, lane, money, names, propose, reveal } from './ui.js';
+import { $, claimOptions, esc, lane, money, names, propose } from './ui.js';
 import { DEFAULT_LIMIT } from './cases.js';
 
 const countWord = n => ['zero','one','two','three','four','five','six'][n] ?? String(n);
@@ -62,8 +62,9 @@ export function setupArchive(data, scores) {
   function compare(id) {
     $('record').value = id;
     for (const btn of $('featured').children) btn.setAttribute('aria-pressed', btn.dataset.id === id);
+    // Keep the grid still when replacing its contents. Rapid changes used
+    // to stack transforms on the parent of the clickable summaries.
     $('receipts').innerHTML = scores.map(s => receipt(s, id, n)).join('');
-    reveal($('receipts'));
   }
   $('record').onchange = e => compare(e.target.value);
   $('featured').onclick = e => { if (e.target.dataset.id) compare(e.target.dataset.id); };

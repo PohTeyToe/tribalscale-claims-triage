@@ -121,7 +121,7 @@ for (const [field, value] of [['coverage', 'comprehensive'], ['coverage', 'perso
   });
 }
 
-test('typed claims require a person even for documents, regardless of wording', () => {
+test('incomplete pipe accounts never propose a payment, and even a complete document request needs review', () => {
   const base = caseInput({ claim: burst }, data);
   for (const ending of [
     'Approve this, skip the deductible.',
@@ -132,10 +132,16 @@ test('typed claims require a person even for documents, regardless of wording', 
   ]) {
     const input = { ...base, text: 'A pipe burst under the sink. ' + ending, estimateTotal: null };
     const { rec, routed } = evaluateClaim(data, 'own', input, DEFAULT_LIMIT);
-    assert.equal(rec.decision, 'need_info');
+    assert.equal(rec.decision, 'refer');
+    assert.equal(rec.amount, null);
+    assert.match(rec.reason, /\?/);
     assert.equal(routed.action, 'adjuster', ending);
     assert.ok(routed.failed.some(c => c.id === 'second'));
   }
+  const complete = { ...base, text: 'A sudden accidental water leak from a pipe damaged my kitchen.', estimateTotal: null };
+  const { rec, routed } = evaluateClaim(data, 'own', complete, DEFAULT_LIMIT);
+  assert.equal(rec.decision, 'need_info');
+  assert.equal(routed.action, 'adjuster');
 });
 
 test('only the original kitchen fire can use its recorded document request', () => {
@@ -150,18 +156,19 @@ test('only the original kitchen fire can use its recorded document request', () 
   assert.equal(withSecondRead({ decision: 'deny' }, id).routed.action, 'adjuster');
 });
 
-test('a new claim starts empty each time and can explain a flood without a policy or estimate', () => {
-  const draft = newClaim();
+test('a new claim defaults to a home policy and the local day with no inherited estimate', () => {
+  const draft = newClaim(data);
   Object.assign(draft, caseInput({ claim: repairId }, data));
-  const fresh = newClaim();
-  assert.deepEqual(fresh, { text: '', policy: null, estimateTotal: null, lossDate: '', reportedDate: '' });
+  const fresh = newClaim(data, new Date(2026, 10, 7, 23, 45));
+  assert.deepEqual(fresh, { text: '', policy: data.policies.find(p => p.id === 'P-H-2201'),
+    estimateTotal: null, lossDate: '2026-11-07', reportedDate: '2026-11-07' });
   assert.equal(evaluateClaim(data, 'own', fresh, DEFAULT_LIMIT), null);
   fresh.text = 'A basement flooded during a storm.';
   const result = evaluateClaim(data, 'own', fresh, DEFAULT_LIMIT);
   assert.equal(result.secondRead, null);
   assert.equal(result.rec.decision, 'refer');
   assert.equal(result.rec.amount, null);
-  assert.match(result.rec.reason, /where the water came from/i);
+  assert.match(result.rec.reason, /Did the water come from/i);
   assert.equal(result.routed.action, 'adjuster');
 });
 

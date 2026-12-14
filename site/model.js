@@ -62,16 +62,20 @@ export function sensorStory(data, scores) {
   return { calc, sensor };
 }
 
-export function newClaim() {
-  return { text: '', policy: null, estimateTotal: null, lossDate: '', reportedDate: '' };
+export function newClaim(data, now = new Date()) {
+  // A date input represents a local calendar day, independent of UTC.
+  const two = n => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const policy = data.policies.find(p => p.type === 'home');
+  return { text: '', policy, estimateTotal: null, lossDate: today, reportedDate: today };
 }
 
-export function evaluateClaim(data, id, input, limit) {
+export function evaluateClaim(data, id, input, limit, run = triage) {
   if (!input.text.trim()) return null;
   const original = id === 'own' ? null : caseInput({ claim: id }, data);
   const same = original && ['text', 'lossDate', 'reportedDate'].every(k => input[k] === original[k])
     && input.policy?.id === original.policy.id && sameAmount(input.estimateTotal, original.estimateTotal);
   const secondRead = same ? acceptedProposal(data.run, id, data.wording) : null;
-  const result = triage({ ...input, claimId: id, secondRead, wording: data.wording, limit });
+  const result = run({ ...input, sample: same ? original.sample : null, claimId: id, secondRead, wording: data.wording, limit });
   return { ...result, secondRead };
 }
