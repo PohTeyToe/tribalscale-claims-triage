@@ -218,7 +218,8 @@ for (const id of ['text', 'policy', 'loss', 'reported', 'estimate']) $(id).addEv
 $('text').addEventListener('scroll', () => { $('backdrop').scrollTop = $('text').scrollTop; });
 $('try').addEventListener('click', () => {
   stopTour();
-  $('text').value = $('text').value.replace(/\s+$/, '') + $('try').dataset.add;
+  const t = $('text').value.replace(/\s+$/, '');
+  $('text').value = t + (/[.!?]$/.test(t) ? '' : '.') + $('try').dataset.add;
   onEdit();
   $('try').hidden = true;
 });
@@ -245,7 +246,7 @@ function tourStep() {
   const id = ids[tourAt++];
   landed.add(id);
   select(id, { animate: true, hash: false });
-  tourTimer = setTimeout(tourStep, 2300);
+  tourTimer = setTimeout(tourStep, 3200);
 }
 function startTour(resume = false) {
   touring = true;
@@ -327,7 +328,7 @@ function renderRunner(animate) {
   $('cases').innerHTML = results.map((r, k) => `
     <li class="case ${r.ok ? 'pass' : 'fail'}${animate ? ' enter' : ''}" style="--i:${k}">
       <span class="dot" aria-label="${r.ok ? 'pass' : 'fail'}"></span>
-      <span class="c-main"><b>${esc(r.case.label ?? r.case.id)}</b> expects ${exp(r.case.expect)}${r.ok ? '' : `<span class="got">but got ${exp(r.got)}</span>`}
+      <span class="c-main"><b>${esc(r.case.label ?? r.case.id)}</b> expects: rules propose ${exp(r.case.expect)}${r.ok ? '' : `<span class="got">but got: rules propose ${exp(r.got)}</span>`}
       <span class="why">${esc(r.case.text ? `"${r.case.text}" ` : '')}${esc(r.case.why)}</span></span>
     </li>`).join('');
   $('run-sum').className = `run-sum ${bad.length ? 'fail' : 'pass'}`;
@@ -417,6 +418,11 @@ const s2 = score(run), s1 = score(run1);
 const tools = [...new Set(Object.values(run.claims).flatMap((c) => c.steps.map((s) => s.tool)))];
 const agree = s2.rows.filter((x) => realEngine.triage({ ...caseInput({ claim: x.id }, data), limit: 5000, wording }).routed.action === x.lane).length;
 const N = ids.length;
+{
+  const sameLane = runCases(realEngine, data, CASES.filter((c) => c.id === c.claim));
+  const differ = sameLane.filter((r) => r.got.decision !== key.claims[r.case.claim].decision).map((r) => r.case.claim);
+  $('differ').textContent = differ.length ? differ.join(', ') : 'no claim';
+}
 const runDate = new Date(run.finished).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' });
 $('agent-prose').innerHTML = `
   <p>Before the keyword rules, a Claude agent did step 03 on all ${N} made-up claims. One session per claim, <code>${esc(run.model)}</code> at ${esc(run.effort)} effort through the Claude Code CLI, with only ${word(tools.length)} MCP tools: ${tools.map((t) => `<code>${t}</code>`).join(', ')}. It proposed a decision quoting the wording. It could not pay, deny or send anything. The lanes below run its recorded proposals through today's <code>rules.js</code>.</p>

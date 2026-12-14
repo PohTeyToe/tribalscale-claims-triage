@@ -87,8 +87,8 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
           : agrees ? `The agent's read of this text also says pay ${money(secondRead.amount)}.`
           : `The agent's read of this text says ${secondRead.decision}${secondRead.amount != null ? ' ' + money(secondRead.amount) : ''}.`);
     }
-    add('limit', rec.amount != null && rec.amount <= authorityLimit, `Under the ${money(authorityLimit)} authority limit`,
-      rec.amount == null ? 'No amount.' : `${money(rec.amount)} ${rec.amount <= authorityLimit ? 'is under' : 'is over'} the limit.`);
+    add('limit', rec.amount != null && rec.amount <= authorityLimit, `At or under the ${money(authorityLimit)} authority limit`,
+      rec.amount == null ? 'No amount.' : `${money(rec.amount)} ${rec.amount <= authorityLimit ? 'is within' : 'is over'} the limit.`);
   }
 
   const failed = checks.filter((c) => !c.ok);
