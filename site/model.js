@@ -5,18 +5,23 @@ import { triage } from './reader.js';
 export const repairId = 'CLM-1003';
 
 // A missing submission must never score as a refusal, a null amount or a referral.
-export function replay(data, recording, id) {
-  const claim = data.claims.find(c => c.id === id);
-  const policy = data.policies.find(p => p.id === claim?.policy_id);
+function acceptedProposal(recording, id, wording) {
   const trace = recording.claims[id];
   const rec = trace?.recommendation;
-  const { wording } = data;
-  if (!claim || !policy || !rec || !DECISIONS.includes(rec.decision) ||
+  if (!rec || !DECISIONS.includes(rec.decision) ||
       !(Number.isFinite(rec.amount) || rec.amount === null) ||
       !Array.isArray(rec.flags) || !rec.cites?.length || !verifyCites(rec.cites, wording).every(c => c.ok) ||
       trace.outcome !== 'success' || !trace.steps.some(s =>
         s.tool === 'submit_recommendation' && !s.rejected && s.text === `Submitted "${rec.decision}": accepted`)) return null;
-  return route({ claim, policy, estimate: data.estimates[id], rec, wording }, DEFAULT_LIMIT);
+  return rec;
+}
+
+export function replay(data, recording, id) {
+  const claim = data.claims.find(c => c.id === id);
+  const policy = data.policies.find(p => p.id === claim?.policy_id);
+  const rec = acceptedProposal(recording, id, data.wording);
+  if (!claim || !policy || !rec) return null;
+  return route({ claim, policy, estimate: data.estimates[id], rec, wording: data.wording }, DEFAULT_LIMIT);
 }
 
 // Score every expected case, even if the recording has fewer entries.
@@ -62,7 +67,7 @@ export function evaluateClaim(data, id, input, limit) {
   const original = id === 'own' ? null : caseInput({ claim: id }, data);
   const same = original && ['text', 'lossDate', 'reportedDate', 'estimateTotal'].every(k => input[k] === original[k])
     && input.policy.id === original.policy.id;
-  const secondRead = same && replay(data, data.run, id) ? original.secondRead : null;
+  const secondRead = same ? acceptedProposal(data.run, id, data.wording) : null;
   const result = triage({ ...input, secondRead, wording: data.wording, limit });
   return { ...result, secondRead };
 }

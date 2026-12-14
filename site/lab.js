@@ -35,12 +35,12 @@ function inspect(result, data) {
   const label = c.label || names[c.id];
   const describe = output => propose(output) + ' · ' + lane(output.lane);
   $('test').innerHTML = `${illustration(rec)}<h4>${esc(label)}</h4>
-    <p>Expected <b>${esc(describe(c.expect))}</b></p>
-    <p>Result <b>${esc(describe(result.got))}</b></p>
+    ${result.ok ? '' : `<p>Expected <b>${esc(describe(c.expect))}</b></p>`}
+    <p>${result.ok ? 'As expected' : 'Result'} <b>${esc(describe(result.got))}</b></p>
     <details><summary>Why this result?</summary>
       ${c.text ? `<blockquote>${esc(c.text)}</blockquote>` : ''}
       <p>${esc(c.why)}</p>
-      <p>Tests check what the keyword rules propose and where the file goes. The agent’s answer key below scores its own decisions separately.</p>
+      <p>Each bug changes one line in a local copy. Tests check the keyword proposal and its route.</p>
     </details>`;
   for (const btn of $('cases').children) btn.setAttribute('aria-pressed', btn.dataset.id === c.id);
   reveal($('test'));
@@ -49,7 +49,7 @@ function inspect(result, data) {
 export function setupLab(data) {
   let active;
   let request = 0;
-  $('lab-hint').textContent = `Pick one of ${MUTANTS.length} changes. Your browser reruns ${CASES.length} tests on a copy of the code.`;
+  $('lab-hint').textContent = `Try ${MUTANTS.length} bugs against ${CASES.length} browser tests.`;
   $('bugs').innerHTML = MUTANTS.map(m => `<button data-id="${m.id}">${esc(m.title)}</button>`).join('');
   function render(mod, bug, line) {
     const results = runCases(mod, data);

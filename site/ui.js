@@ -12,7 +12,7 @@ export const names = {
   'CLM-1010': 'Cancelled policy', 'CLM-1011': 'Kitchen fire', 'CLM-1012': 'Windshield',
   own: 'Your claim',
 };
-export const claimOptions = ids => ids.map(id => `<option value="${id}">${names[id]}${id === 'own' ? '' : ' · ' + id}</option>`).join('');
+export const claimOptions = (ids, showId = false) => ids.map(id => `<option value="${id}">${names[id]}${showId ? ' (' + id + ')' : ''}</option>`).join('');
 export function reveal(el) {
   if (!reduce.matches) el.animate([{ transform: 'translateY(6px)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 240 });
 }

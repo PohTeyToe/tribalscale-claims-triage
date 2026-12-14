@@ -140,7 +140,7 @@ export function readClaim({ text, policy, estimateTotal, wording }) {
 }
 
 // The whole pipeline for one claim: read (step 03), then let the guardrail decide (steps 05 and 06).
-// secondRead is the recorded agent's read of this exact text, or null. Keyword rules alone never pay.
+// secondRead is the recorded agent's read of this exact text, or null. Keyword rules alone never act.
 export function triage({ text, policy, lossDate, reportedDate, estimateTotal, limit, wording, secondRead = null }) {
   const rec = readClaim({ text, policy, estimateTotal, wording });
   const claim = { loss_date: lossDate, reported_date: reportedDate };

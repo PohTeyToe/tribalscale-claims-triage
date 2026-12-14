@@ -12,7 +12,7 @@ function setupShop(data, scores, compare) {
     return;
   }
   const { sensor, calc } = story;
-  $('headline').innerHTML = `A ${money(sensor)} sensor charge held up a <strong>${money(calc.amount)}</strong> claim.`;
+  $('headline').innerHTML = `A ${money(sensor)} sensor flag sent a <strong>${money(calc.amount)}</strong> payment request for review.`;
   $('bill').innerHTML = `<div class="spread">Repairs <b>${money(calc.total)}</b></div>
     <div class="spread">Deductible <b>−${money(calc.deductible)}</b></div>
     <div class="spread">Proposed <b>${money(calc.amount)}</b></div>`;
@@ -37,15 +37,16 @@ function setupShop(data, scores, compare) {
     $('flag').setAttribute('aria-pressed', hold);
     $('note').setAttribute('aria-pressed', !hold);
   };
-  function play(on) {
+  function play(on, replayRuns = false) {
     if (!on) $('stamp').getAnimations().forEach(a => a.finish());
     clearInterval(timer);
     timer = null;
     document.body.classList.toggle('paused', !on);
     $('pause').textContent = on ? 'Pause' : 'Play';
-    if (on) timer = setInterval(() => { index = 1 - index; render(); }, 3400);
+    if (on && replayRuns) timer = setInterval(() => { index = 1 - index; render(); }, 3400);
   }
-  $('pause').onclick = () => play(!timer);
+  // Animate the sensor on load. Switch proposals only on a choice or explicit Play.
+  $('pause').onclick = () => play(document.body.classList.contains('paused'), true);
   for (const [i, id] of ['flag', 'note'].entries()) {
     $(id).onclick = () => { play(false); index = i; render(); };
   }

@@ -57,9 +57,20 @@ export function activeOnLoss(policy, claim) {
 
 const money = (n) => '$' + Number(n).toLocaleString('en-CA');
 
-// Decide what happens to one recommendation. The reader (an agent or the keyword rules) proposes; this decides.
-// secondRead: pass it (an independent read of the same claim, or null) to require two reads to agree before
-// a payment goes ahead. Leave it out when the proposal already comes from the model.
+function compareReads(rec, secondRead) {
+  if (!secondRead) return 'No second read. A person must review this claim.';
+  if (secondRead.decision !== rec.decision) return 'The reads recommend different actions.';
+  if (rec.decision === 'pay') {
+    if (!secondRead.coverage || secondRead.coverage !== rec.coverage) return 'The reads disagree on coverage.';
+    if (!Number.isFinite(secondRead.amount) || secondRead.amount !== rec.amount) return 'The reads disagree on the amount.';
+  }
+  return null;
+}
+
+const flagsOf = read => Array.isArray(read.flags) ? read.flags : ['Missing flag check.'];
+
+// Keyword proposals always supply secondRead, or null when there is no independent read.
+// Only the separate replay of a recorded agent proposal omits it.
 export function route({ claim, policy, estimate, rec, wording, secondRead }, authorityLimit) {
   const checks = [];
   const add = (id, ok, label, detail) => checks.push({ id, ok, label, detail });
@@ -77,8 +88,17 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
   add('reported', late >= 0 && late <= 30, 'Reported within 30 days (G1.2)',
     Number.isNaN(late) ? 'A loss or report date is missing.' : late < 0 ? 'Reported before the loss date, which is impossible.' : `Reported ${late} day${late === 1 ? '' : 's'} after the loss.`);
 
-  const flags = Array.isArray(rec.flags) ? rec.flags : ['Missing flag check.'];
-  add('flags', flags.length === 0, 'No flags raised', flags.length ? flags.join(' ') : 'None.');
+  const flags = flagsOf(rec).concat(secondRead ? flagsOf(secondRead).map(f => `Second read: ${f}`) : []);
+  if (flags.length || secondRead !== null) {
+    add('flags', flags.length === 0, 'Blocking flags', flags.length ? flags.join(' ') : 'None.');
+  }
+
+  if (secondRead !== undefined && (rec.decision === 'pay' || rec.decision === 'need_info')) {
+    const mismatch = compareReads(rec, secondRead);
+    add('second', !mismatch, 'Independent proposal', mismatch || (rec.decision === 'pay'
+      ? `Both propose ${money(rec.amount)} under ${rec.coverage.replaceAll('_', ' ')}.`
+      : 'Both request documents.'));
+  }
 
   if (rec.decision === 'deny' || rec.decision === 'refer') {
     add('decision', false, 'Pay or ask for documents', rec.decision === 'deny' ? 'A denial always goes to a person.' : 'Referred to a person.');
@@ -91,13 +111,6 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
     const mathOk = !!calc && calc.amount > 0 && calc.amount === rec.amount;
     add('math', mathOk, "Amount matches the code's own math",
       calc ? `${money(calc.total)} less ${money(calc.deductible)}, limit ${money(calc.limit)}, is ${money(calc.amount)}. Proposed ${rec.amount == null ? 'nothing' : money(rec.amount)}.` : 'Code could not work out an amount.');
-    if (secondRead !== undefined) {
-      const agrees = !!secondRead && secondRead.decision === 'pay' && Number.isFinite(secondRead.amount) && secondRead.amount === rec.amount;
-      add('second', agrees, 'A second read agrees',
-        !secondRead ? 'Only one read of this text. A payment needs two reads that agree.'
-          : agrees ? `The agent's read of this text also says pay ${money(secondRead.amount)}.`
-          : `The agent's read of this text says ${secondRead.decision}${secondRead.amount != null ? ' ' + money(secondRead.amount) : ''}.`);
-    }
     add('limit', Number.isFinite(rec.amount) && rec.amount <= authorityLimit, `At or under the ${money(authorityLimit)} authority limit`,
       rec.amount == null ? 'No amount.' : `${money(rec.amount)} ${rec.amount <= authorityLimit ? 'is within' : 'is over'} the limit.`);
   }

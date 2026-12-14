@@ -8,7 +8,7 @@ TribalScale lists insurance claims triage first among its agentic workflow examp
 
 The caller described damage to a bumper and a tail light. The estimate also included $320 to fit and calibrate a parking sensor. In the first recorded run, that detail alone sent a $2,440 payment request to an adjuster. In the second, the agent left a note and the request could go ahead.
 
-- **Repair shop**. Open the sensor for the itemized estimate. Switch between the flag and the note to route each recorded proposal again. Pause stops the replay. Reduced motion starts still.
+- **Repair shop**. Open the sensor for the itemized estimate. Switch between the flag and the note to route each recorded proposal again. The shop opens on Run 1. Pause stops the animation and Play cycles the recorded proposals. Reduced motion starts still.
 - **What happened?** Edit a sample or write a claim. Change its policy, estimate or dates. Open each workflow step to see the evidence, math and checks, or look up a rule in the handbook.
 - **Who needs an adjuster?** Move the payment limit to sort the files. Select a file to edit it. An empty or invalid entry stays out of both trays.
 - **Plant a bug**. Each of six switches changes one line of a browser copy of the reader or routing code. The page imports that copy and runs all 27 cases. Select a test to compare the expected proposal and lane with the actual result. The experiment leaves the editor and recordings intact.
@@ -18,15 +18,15 @@ The caller described damage to a bumper and a tail light. The estimate also incl
 
 The claims, policyholders, insurance company, policies, estimates, illustrations and policy wording are mock material. Payments, document requests and referrals are simulated. Edits stay in memory in the browser. The page makes no live model calls, sends no messages and requires no keys.
 
-The editor runs keyword rules in `site/reader.js`. Highlighted words show what the reader picked up. It can miss context and paraphrases. The reader proposes a decision. `site/rules.js` checks quotes against the cited sections, checks dates and flags, and recomputes payments from coverage, deductible and estimate. A denial or referral goes to a person. A request for documents can proceed alone if its checks pass.
+The editor runs keyword rules in `site/reader.js`. Highlighted words show what the reader picked up. It can miss context and paraphrases. The reader proposes a decision. `site/rules.js` checks quotes against the cited sections, checks dates and flags, and recomputes payments from coverage, deductible and estimate. A denial or referral goes to a person. Any flag on either read sends the claim to an adjuster.
 
-A payment proposed by the keyword reader also needs an independent read agreeing on the amount. Only an unchanged sample can use its recorded second read. Editing the text, policy, loss date, report date or estimate removes it until the original values are restored. The limit slider changes the routing rule without changing the claim.
+Both payment and document requests need an independent read agreeing on the action. Payments also require the same coverage and amount. Only an unchanged sample can use its recorded second read. Editing the text, policy, loss date, report date or estimate removes it until the original values are restored. The limit slider changes the routing rule without changing the claim.
 
 ## What was recorded
 
 The two runs in `site/data/run-1.json` and `site/data/run.json` came from the Claude Code CLI. Each claim had its own session using `claude-opus-5-5` at high effort with only the six MCP tools in `agent/server.mjs`. The tool server logged call times. The total time covers the CLI session. The page routes the saved proposals with the current rules at the original $5,000 limit.
 
-A Claude agent wrote the answers in `site/data/answer_key.json` from the mock wording before the first run. Those answers are unchanged. The first run matched all 12 decisions and amounts but only 10 lanes. Soft flags held the parking sensor and kitchen fire claims. For the second run, the prompt separated blocking flags from notes and three loss dates were corrected to match weekdays. All 12 decisions, amounts and lanes then matched, including CLM-1012 with its instruction to skip the deductible. The prompt was tuned against these examples. Testing on fresh claims would give a fairer measure of performance.
+A Claude agent wrote the answers in `site/data/answer_key.json` from the mock wording before the first run. Those answers are unchanged. The first run matched all 12 decisions and amounts but only 10 lanes. Soft flags sent the parking sensor and kitchen fire claims to an adjuster. For the second run, the prompt separated blocking flags from notes and three loss dates were corrected to match weekdays. All 12 decisions, amounts and lanes then matched, including CLM-1012 with its instruction to skip the deductible. The prompt was tuned against these examples. Testing on fresh claims would give a fairer measure of performance.
 
 The browser test cases in `site/cases.js` check the keyword proposal before routing and the resulting lane. They can expect a different proposal from the agent’s answer key. For example, a late report can have a payment proposal but still require review. The boundary tests deliberately supply a second read to isolate the rule under test.
 

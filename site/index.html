@@ -44,10 +44,11 @@
       <p class="eyebrow">Mock repair estimate</p>
       <h3 id="sheet-title"></h3>
       <div id="items"></div>
+      <p class="small">The driver never mentioned the sensor.</p>
       <button class="primary" id="inspect">Edit this claim ↓</button>
     </dialog>
     <div class="console">
-      <p>The driver never mentioned the sensor.</p>
+      <p>Recorded proposals, checked in your browser.</p>
       <div class="choice" role="group" aria-label="How should the agent handle it?">
         <button id="flag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4C9 0 13 8 20 4V15C13 19 9 11 4 15"/></svg>Flag it</button>
         <button id="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V14L14 21H3ZM14 21V14H21M7 8H17M7 12H11"/></svg>Leave a note</button>
@@ -58,14 +59,15 @@
 
   <section id="editor" aria-labelledby="editor-title">
     <div class="wrap">
-      <p class="eyebrow">Mock claims · Stays in your browser</p>
+      <p class="eyebrow">Mock claims</p>
       <div class="spread"><h2 id="editor-title">What happened?</h2><button class="primary" id="own">Write your own ↗</button></div>
       <div class="desk">
         <div class="folder">
-          <div class="spread"><label for="claim">Claim file</label><button id="reset" class="link">Reset</button></div>
+          <div class="spread"><label id="file-label" for="claim">Claim</label><button id="reset" class="link">Reset</button></div>
           <select id="claim"></select>
           <label for="text">Customer’s account</label>
-          <div class="editor"><div id="backdrop" aria-hidden="true"></div><textarea rows="6" id="text" spellcheck="false" placeholder="Try “A pipe burst under my sink.”"></textarea></div>
+          <p class="small" id="review-note">New or edited claims need human review.</p>
+          <div class="editor"><div id="backdrop" aria-hidden="true"></div><textarea rows="6" id="text" aria-describedby="review-note" spellcheck="false" placeholder="Try “A pipe burst under my sink.”"></textarea></div>
           <p id="compact"></p>
           <button id="try" class="link"></button>
           <details class="adjust"><summary>Policy, estimate &amp; dates</summary>
@@ -80,7 +82,7 @@
           <div id="result" role="status"></div>
           <a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale’s six steps ↗</a>
           <div id="steps"></div>
-          <button class="link" id="rules">Explore rules &amp; policy wording ↗</button>
+          <button class="link" id="rules">Rules &amp; wording ↗</button>
         </div>
       </div>
       <dialog id="book" aria-labelledby="book-title">
@@ -90,26 +92,26 @@
         <div id="phrases"></div>
         <label>Wording<select id="section"></select></label>
         <blockquote id="quote"></blockquote>
-        <p class="small">Keywords can miss context. A denial or referral always goes to a person. Payments need a matching second read. Only payment requests and requests for documents can go ahead alone.</p>
+        <p class="small">Keywords can miss context. Both reads must agree before any action. A flag on either read sends the claim to a person.</p>
       </dialog>
     </div>
   </section>
 
   <section id="queue" class="wrap" aria-labelledby="queue-title">
-    <p class="eyebrow">Mock claims · Your edits included</p>
+    <p class="eyebrow">Mock claims</p>
     <h2 id="queue-title">Who needs an adjuster?</h2>
     <div class="limit">
-      <label for="limit">Let payment requests up to <output id="limit-out"></output> go ahead on their own.</label>
+      <label for="limit">Automatic payment request limit <output id="limit-out"></output></label>
       <input type="range" id="limit" step="100">
       <button id="restore" class="link">Reset limit</button>
     </div>
     <div id="trays"></div>
-    <p class="small">Select a file to edit it. Requests for documents have no dollar limit.</p>
+    <p class="small">Select a file to edit.</p>
   </section>
 
   <section id="lab" aria-labelledby="lab-title">
     <div class="wrap">
-      <p class="eyebrow">Test bench · Original mock claims</p>
+      <p class="eyebrow">Original mock claims</p>
       <div class="spread"><h2 id="lab-title">Plant a bug.</h2><button id="fix" class="primary">Remove bug ↺</button></div>
       <p id="lab-hint"></p>
       <div class="bench">
@@ -127,8 +129,8 @@
   </section>
 
   <section id="agent" class="wrap" aria-labelledby="agent-title">
-    <p class="eyebrow">Recorded runs · Mock claims</p>
-    <h2 id="agent-title">Which claims got stuck?</h2>
+    <p class="eyebrow">Recorded mock claims</p>
+    <h2 id="agent-title">Which claims needed review?</h2>
     <p id="findings"></p>
     <div class="pick-run">
       <div class="choice" role="group" aria-label="Featured recordings" id="featured"></div>
@@ -140,8 +142,8 @@
   </section>
 </main>
 <footer><div class="wrap spread">
-  <p>Independent demo by <a href="https://github.com/PohTeyToe">Abdallah Safi</a>. No affiliation with TribalScale.</p>
-  <a href="#shop">Back to the shop ↑</a>
+  <p>Independent mock demo by <a href="https://github.com/PohTeyToe">Abdallah Safi</a>. Not made with or for TribalScale, and not a test of its systems.</p>
+  <a href="#shop">Back to top ↑</a>
 </div></footer>
 </body>
 </html>

@@ -15,7 +15,7 @@
 body {margin:0; color:var(--ink); background:var(--paper); font:500 16px/1.5 Montserrat,Arial,sans-serif}
 h1,h2,h3,h4,p,blockquote,ol {margin:0}
 h1,h2,h3 {font-weight:490; line-height:1.09; letter-spacing:-.05em; text-wrap:balance}
-h1 {font-size:clamp(38px,4.04vw,64px); text-align:center; margin:16px 0 38px}
+h1 {font-size:clamp(29px,3.12vw,46px); text-align:center; margin:16px 0 38px}
 h1 strong {font-weight:700; position:relative; white-space:nowrap; display:inline-block}
 h1 strong:after {content:""; position:absolute; inset:60% -3% 0; background:var(--yellow); z-index:-1; transform:rotate(-2deg)}
 h2 {font-size:clamp(38px,4vw,62px); margin:14px 0 24px}
@@ -69,7 +69,7 @@ nav a:hover {text-decoration:underline}
 .paused #pause:before {width:0; height:0; border:6px solid transparent; border-left:10px solid; border-right:none}
 .paused .target:before,.paused .leader {animation-play-state:paused}
 .console,.pick-run {display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px 0}
-.console p {font-size:clamp(15px,1.4vw,22px); letter-spacing:-.035em; font-weight:550}
+.console p {font-size:clamp(14px,1.18vw,18px); letter-spacing:-.035em; font-weight:550}
 .console a {font-size:15px; white-space:nowrap}
 .choice {display:flex; border:1px solid var(--ink); border-radius:5px; background:var(--paper); padding:4px; gap:5px}
 .choice button {display:flex; align-items:center; justify-content:center; gap:.6em; white-space:nowrap}
@@ -166,7 +166,8 @@ footer .spread>a {white-space:nowrap}
 .hold #sensor {color:var(--red)}
 #sensor:hover {background:var(--paper)}
 #estimate-sheet h3 {margin-top:10px}
-#items {margin:24px 0}
+#items {margin:16px 0 6px}
+#estimate-sheet .small {margin-bottom:16px}
 #items .spread {padding:12px 6px; border-bottom:1px dashed var(--rule)}
 #items .highlight {background:var(--yellow)}
 #items .spread:last-child {border:0; font-weight:750}
@@ -187,7 +188,7 @@ footer .spread>a {white-space:nowrap}
   .pick-run select {max-width:290px}
   .fields {gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
   .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
-  h1 {font-size:4.14vw}
+  h1 {font-size:3.14vw}
 }
 
 @media(max-width:880px) {
@@ -236,11 +237,11 @@ footer .spread>a {white-space:nowrap}
   .wrap {width:92%}
   .primary {padding:0 12px; letter-spacing:.06em; font-size:11px; gap:8px}
   .source:before {display:none}
-  h1 {margin:14px 0 20px}
+  h1 {margin:12px 0 14px}
   h2 {font-size:34px}
   .target {border-width:2px; box-shadow:0 0 0 2px white}
   .slip {padding:13px 18px; font-size:15px}
-  .console p {font-size:15px}
+  .console p {font-size:14px}
   .choice {width:100%}
   .choice button {flex:1; padding:10px 6px; font-size:15px}
   #editor .spread,#lab .spread {align-items:start; flex-direction:column; gap:0}
@@ -260,7 +261,7 @@ footer .spread>a {white-space:nowrap}
   .context span:first-of-type {order:2; padding:0; width:100%; border:none}
   .brand {font-size:18px; gap:5px}
   .brand svg {width:27px}
-  h1 {font-size:clamp(28px,7.9vw,39px)}
+  h1 {font-size:clamp(26px,7.1vw,38px)}
   #shop {padding:16px 0 22px}
   #start {padding-inline:9px}
   #sensor {left:47%; font-size:12px}
