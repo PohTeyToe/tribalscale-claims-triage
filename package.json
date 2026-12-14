@@ -6,7 +6,7 @@
   "scripts": {
     "agent": "node agent/run.mjs",
     "build-data": "node agent/build.mjs",
-    "test": "node --test agent/rules.test.mjs",
+    "test": "node --test agent/rules.test.mjs agent/reader.test.mjs",
     "serve": "npx --yes serve site -l 5173"
   }
 }

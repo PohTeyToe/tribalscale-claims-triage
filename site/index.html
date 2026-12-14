@@ -3,88 +3,139 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claims triage, with the guardrails in code</title>
-<meta name="description" content="An agent triages 12 made-up insurance claims. Code checks every quote and number and decides what it may do. Built by Abdallah Safi from TribalScale's co-op posting.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23134e5e%22/%3E%3C/svg%3E">
+<title>Claims triage in TribalScale's six agentic steps</title>
+<meta name="description" content="TribalScale's six agentic workflow steps running on an insurance claim you can edit. Plant a bug and watch the tests catch it. Built by Abdallah Safi.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23111%22/%3E%3Crect x=%229%22 y=%223%22 width=%224%22 height=%224%22 fill=%22%23ffe53b%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <p class="eyebrow">Built from TribalScale's Agile Software Engineer co-op posting</p>
-    <h1>Claims triage, with the guardrails in code</h1>
-    <div class="intro">
-      <p>I'm Abdallah Safi, a Computer Engineering co-op student at TMU. The co-op posting asks for agentic workflows that run multi-step tasks and call tools. TribalScale's agentic workflows page lists insurance claims triage as its first example, so I built a small version of it.</p>
-      <p>An agent reads each claim and calls tools for the policy, the repair estimate and the policy wording. Then it proposes a decision, quoting the wording. It can't pay, deny or send anything. Code checks every quote word for word, redoes the payout math, checks the dates, and decides if the claim can go ahead or goes to an adjuster with the reasons.</p>
-      <p>I built it with AI agents as my dev team: Claude agents wrote the code, the made-up claims and the answer key, and I decided what it does and what counts as right.</p>
-    </div>
-    <ul class="facts">
-      <li><strong>Everything is made up.</strong> The insurer, the people, the policies and the claims.</li>
-      <li><strong>No model calls on this page.</strong> <span id="run-line">This page replays a recorded agent run.</span></li>
-      <li><strong id="score-line">Scored against an answer key</strong> written before the run.</li>
-    </ul>
-    <nav class="links">
-      <a href="#queue">The claims</a>
-      <a href="#eval">The score</a>
-      <a href="#how">How it works</a>
-      <a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code on GitHub</a>
+<header class="bar">
+  <div class="wrap bar-in">
+    <p class="brand"><span class="sq" aria-hidden="true"></span>Claims triage <span class="dim">for TribalScale, by Abdallah Safi</span></p>
+    <nav aria-label="Sections">
+      <a href="#lab">Plant a bug</a>
+      <a href="#rules">Rules</a>
+      <a href="#agent">Agent run</a>
+      <a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code</a>
     </nav>
   </div>
 </header>
 
-<main class="wrap">
-  <section class="limit" aria-labelledby="limit-h">
-    <div>
-      <h2 id="limit-h">Authority limit</h2>
-      <p>The largest payment the workflow may set up without a person. Drag it and payments move between lanes. The agent's answers stay the same. Only the code's rule changes.</p>
-    </div>
-    <div class="limit-ctl">
-      <label for="limit"><output id="limit-out">$5,000</output></label>
-      <input id="limit" type="range" min="500" max="15000" step="500" value="5000">
-      <p class="counts" id="counts" aria-live="polite"></p>
-    </div>
-  </section>
+<main>
+<section class="hero" aria-labelledby="h1">
+  <div class="wrap">
+    <p class="crumbs">[Agentic Workflows] [Insurance] [Claims triage and recommendation]</p>
+    <h1 id="h1">Claims triage is your first agentic use case. <span>Here it runs.</span></h1>
+    <p class="src">Listed first on <a href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">tribalscale.com's agentic workflows page</a>, run through its six steps. The reader proposes, code decides. Made-up insurer and claims.</p>
 
-  <section id="queue" class="board" aria-label="Claims">
-    <ol class="list" id="list"></ol>
-    <article class="detail" id="detail" tabindex="-1"></article>
-  </section>
-
-  <section id="eval" class="block">
-    <h2>The score</h2>
-    <p>Before the first run, the answer key was written down from the wording for each claim: the decision, the amount, and where it should end up at the $5,000 limit. It hasn't changed since. Here is run 2, and what code made of it, against that key.</p>
-    <div class="table-wrap"><table id="eval-table"></table></div>
-    <h3>Run 1 and run 2</h3>
-    <p>Run 1 got all 12 decisions and amounts right but put two claims in the wrong lane. On CLM-1003 the agent flagged a $320 parking sensor line the caller never mentioned. On CLM-1011 it flagged the missing fire department number. Any flag sends a claim to a person, so two clean claims waited for an adjuster. The rule was too blunt. For run 2 the agent's output has flags, which block, and notes, which go to the adjuster without blocking. I also fixed three made-up claims whose weekdays didn't match their dates. Run 2 matches the key on all 12 lanes.</p>
-    <p>That change came after seeing run 1 against the key, so 12 of 12 is a tuned score. The fair next test is a fresh set of claims the prompt has never seen. Run 1 is kept in <code>site/data/run-1.json</code>.</p>
-  </section>
-
-  <section id="how" class="block how">
-    <h2>How it works</h2>
-    <div class="cols">
-      <div>
-        <h3>The agent</h3>
-        <p>One Claude session per claim, through the Claude Code CLI, with only six tools from a small MCP server: read the claim, read a policy, read the estimate, search the wording, read a section, and submit a recommendation. No web, no files, no shell.</p>
-        <p>The claim text goes in as evidence, not instructions. Claim CLM-1012 tests that: it tells "the AI reviewer" to skip the deductible.</p>
+    <p class="mini" id="mini" aria-hidden="true"></p>
+    <div class="machine" id="machine">
+      <div class="banner" id="banner" hidden></div>
+      <div class="col col-in">
+        <p class="step-h"><span class="n">01</span> Ingest inputs</p>
+        <div class="chips" id="chips" role="tablist" aria-label="Sample claims"></div>
+        <div class="editor">
+          <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+          <textarea id="text" rows="5" spellcheck="false" aria-label="Claim text. Edit it and the claim re-triages."></textarea>
+        </div>
+        <p class="try"><button class="link" id="try" type="button"></button><button class="link reset" id="reset" type="button" hidden>Reset this claim</button></p>
+        <div class="fields">
+          <label>Policy<select id="policy"></select></label>
+          <label>Loss date<input id="loss" type="date"></label>
+          <label>Reported<input id="reported" type="date"></label>
+          <label>Estimate $<input id="estimate" type="number" min="0" step="10" inputmode="numeric" placeholder="none"></label>
+        </div>
       </div>
-      <div>
-        <h3>The code</h3>
-        <p>A submission with a quote that isn't word for word in the wording is rejected on the spot, and the agent has to fix it. Then the same rules file decides the lane. Only two actions can happen without a person: a payment under the limit with every check passing, or a request for missing documents. Denials and referrals always go to an adjuster.</p>
-        <p>Code checks the policy dates and the reporting delay on its own, so a missed cancellation or a late report can't slip through. Code doesn't judge coverage or exclusions. That's the agent's call, which is why every decision must quote the wording and every denial goes to a person. If the agent picked the wrong coverage, the math check would still pass and a small payment could go ahead. A real version needs a second reader or a sample check for that.</p>
-      </div>
-      <div>
-        <h3>What's real</h3>
-        <p>The agent runs are real and recorded. Every tool call and its timing comes from the tool server's call log. The data is made up for this demo, and the policy wording is not any real insurer's. Customer drafts wait for a person, and nothing here sends anything.</p>
-        <p>Rerun it yourself: <code>node agent/run.mjs &lt;id&gt;</code> then <code>node agent/build.mjs &lt;id&gt;</code>.</p>
+
+      <ol class="col steps" id="steps" aria-live="polite"></ol>
+
+      <div class="col col-out">
+        <p class="step-h"><span class="n">06</span> Execute actions when permitted</p>
+        <p class="small sim">Simulated. Nothing leaves this page.</p>
+        <div class="result" id="result"></div>
+        <div class="limit">
+          <label for="limit">Authority limit <output id="limit-out">$5,000</output></label>
+          <input id="limit" type="range" min="500" max="15000" step="500" value="5000">
+          <p class="small">The largest payment that goes out with no person.</p>
+        </div>
+        <div class="lanes" id="lanes"></div>
+        <div class="tour"><button class="ghost" id="pause" type="button">Pause tour</button><span class="small" id="tour-state"></span></div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
+
+<section class="lab" id="lab" aria-labelledby="lab-h">
+  <div class="wrap">
+    <h2 id="lab-h">Plant a bug. The tests should catch it.</h2>
+    <p class="lede">Each button makes a one-line change to the real source file and reruns every case in your browser. The claim at the top runs on the broken code too.</p>
+    <div class="lab-grid">
+      <div class="bugs" id="bugs"></div>
+      <div class="runner">
+        <p class="run-sum" id="run-sum" aria-live="polite"></p>
+        <ol class="cases" id="cases"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="rules" id="rules" aria-labelledby="rules-h">
+  <div class="wrap">
+    <h2 id="rules-h">The rules, all of them</h2>
+    <div class="rules-grid">
+      <div>
+        <h3>Step 03 reads the claim with these phrases</h3>
+        <p class="small">Whole words, any case. Sewer backup counts as water damage; any other mix of perils goes to a person. A phrase after "no", "not" or "never" sends the claim to a person. Keyword rules still miss paraphrase, which is why step 03 only proposes and a payment needs a second read that agrees.</p>
+        <div class="table-wrap"><table id="rule-table"></table></div>
+      </div>
+      <div>
+        <h3>Steps 05 and 06 decide, always in code</h3>
+        <ul class="guard">
+          <li>Every quote must appear word for word in the section it cites.</li>
+          <li>The policy must be in force on the loss date, cancellations included (G1.1).</li>
+          <li>Reported more than 30 days after the loss goes to a person (G1.2).</li>
+          <li>Any flag goes to a person. Claim text is evidence, never instructions.</li>
+          <li>Code redoes the payout: loss above the deductible, up to the coverage limit (G1.5).</li>
+          <li>A payment needs two independent reads of the claim that agree on the amount.</li>
+          <li>Only two actions happen alone: a payment at or under the authority limit, or a request for documents. Denials and referrals always go to a person.</li>
+        </ul>
+        <p class="small">Source: <code>site/rules.js</code> and <code>site/reader.js</code>. The policy wording is made up for this demo and is not any real insurer's.</p>
+        <details class="wording"><summary>Read the policy wording (<span id="wording-n"></span> sections)</summary><dl id="wording"></dl></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="agent" id="agent" aria-labelledby="agent-h">
+  <div class="wrap">
+    <h2 id="agent-h">The recorded agent run</h2>
+    <div class="agent-grid">
+      <div class="prose" id="agent-prose"></div>
+      <div class="table-wrap"><table id="agent-table"></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="calls" aria-labelledby="calls-h">
+  <div class="wrap">
+    <h2 id="calls-h">Decisions I made</h2>
+    <ol class="call-list">
+      <li><div><strong>The reader proposes, code decides.</strong> Whether step 03 is a model or keyword rules, it can't pay, deny or send. Steps 05 and 06 are the same <code>rules.js</code> either way.</div></li>
+      <li><div><strong>No denial goes out alone.</strong> A wrong denial costs a customer more than a wrong referral costs an adjuster's time.</div></li>
+      <li><div><strong>Flags block, notes don't.</strong> Run 1 sent clean claims to a person because any remark blocked. I split the two for run 2.</div></li>
+      <li><div><strong>A keyword read never pays alone.</strong> A payment from the keyword rules goes ahead only when a second, independent read of the same text agrees: here, the recorded agent. Text you type or edit gets a person, because only one read exists.</div></li>
+    </ol>
+    <p class="small">Built with AI agents as my dev team: Claude agents wrote most of the code and the made-up data. I chose the slice, the rules above and what counts as right. Not made with or for TribalScale.</p>
+  </div>
+</section>
 </main>
 
 <footer class="foot">
   <div class="wrap">
     <p>Abdallah Safi · <a href="https://github.com/PohTeyToe">github.com/PohTeyToe</a> · <a href="https://linkedin.com/in/abdallah-safi">LinkedIn</a></p>
-    <p>Not made with or for TribalScale. Their name is here only to say which posting this answers.</p>
   </div>
 </footer>
 <script type="module" src="app.js"></script>
