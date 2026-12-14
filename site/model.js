@@ -1,5 +1,5 @@
-import { caseInput, DEFAULT_LIMIT } from './cases.js';
-import { DECISIONS, route, payout, verifyCites } from './rules.js';
+import { caseInput, DEFAULT_LIMIT, proposalFor } from './cases.js';
+import { cents, sameAmount, DECISIONS, route, payout, verifyCites } from './rules.js';
 import { triage } from './reader.js';
 
 export const repairId = 'CLM-1003';
@@ -7,9 +7,9 @@ export const repairId = 'CLM-1003';
 // A missing submission must never score as a refusal, a null amount or a referral.
 function acceptedProposal(recording, id, wording) {
   const trace = recording.claims[id];
-  const rec = trace?.recommendation;
+  const rec = proposalFor(recording, id);
   if (!rec || !DECISIONS.includes(rec.decision) ||
-      !(Number.isFinite(rec.amount) || rec.amount === null) ||
+      (rec.amount !== null && cents(rec.amount) === null) ||
       !Array.isArray(rec.flags) || !rec.cites?.length || !verifyCites(rec.cites, wording).every(c => c.ok) ||
       trace.outcome !== 'success' || !trace.steps.some(s =>
         s.tool === 'submit_recommendation' && !s.rejected && s.text === `Submitted "${rec.decision}": accepted`)) return null;
@@ -21,19 +21,19 @@ export function replay(data, recording, id) {
   const policy = data.policies.find(p => p.id === claim?.policy_id);
   const rec = acceptedProposal(recording, id, data.wording);
   if (!claim || !policy || !rec) return null;
-  return route({ claim, policy, estimate: data.estimates[id], rec, wording: data.wording }, DEFAULT_LIMIT);
+  return route({ mode: 'replay', claim, policy, estimate: data.estimates[id], rec, wording: data.wording }, DEFAULT_LIMIT);
 }
 
 // Score every expected case, even if the recording has fewer entries.
 export function scoreRun(data, recording) {
   const rows = Object.entries(data.key.claims).map(([id, expected]) => {
     const trace = recording.claims[id];
-    const rec = trace?.recommendation;
+    const rec = proposalFor(recording, id);
     const routed = replay(data, recording, id);
     return {
       id, expected, trace, rec, routed,
       decision: !!routed && rec.decision === expected.decision,
-      amount: !!routed && rec.amount === expected.amount,
+      amount: !!routed && sameAmount(rec.amount, expected.amount),
       lane: !!routed && routed.action === expected.route,
     };
   });
@@ -54,7 +54,7 @@ export function sensorStory(data, scores) {
   const calc = payout(input.policy, before.rec.coverage, estimate);
   const mentions = line => line.includes('parking sensor') && line.includes('$' + sensor);
   // Attribute the hold to the sensor only if that flag was the sole blocker.
-  if (!calc || rows.some(row => row.rec.amount !== calc.amount || row.rec.coverage !== before.expected.coverage) ||
+  if (!calc || rows.some(row => !sameAmount(row.rec.amount, calc.amount) || row.rec.coverage !== before.expected.coverage) ||
       before.routed.action !== 'adjuster' || before.routed.failed.length !== 1 ||
       before.routed.failed[0].id !== 'flags' || before.rec.flags.length !== 1 ||
       !mentions(before.rec.flags[0]) || !after.rec.notes?.some(mentions) ||
@@ -62,12 +62,16 @@ export function sensorStory(data, scores) {
   return { calc, sensor };
 }
 
+export function newClaim() {
+  return { text: '', policy: null, estimateTotal: null, lossDate: '', reportedDate: '' };
+}
+
 export function evaluateClaim(data, id, input, limit) {
   if (!input.text.trim()) return null;
   const original = id === 'own' ? null : caseInput({ claim: id }, data);
-  const same = original && ['text', 'lossDate', 'reportedDate', 'estimateTotal'].every(k => input[k] === original[k])
-    && input.policy.id === original.policy.id;
+  const same = original && ['text', 'lossDate', 'reportedDate'].every(k => input[k] === original[k])
+    && input.policy?.id === original.policy.id && sameAmount(input.estimateTotal, original.estimateTotal);
   const secondRead = same ? acceptedProposal(data.run, id, data.wording) : null;
-  const result = triage({ ...input, secondRead, wording: data.wording, limit });
+  const result = triage({ ...input, claimId: id, secondRead, wording: data.wording, limit });
   return { ...result, secondRead };
 }

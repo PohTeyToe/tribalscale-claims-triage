@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { caseInput, DEFAULT_LIMIT, runCases } from '../site/cases.js';
-import { evaluateClaim, repairId, scoreRun, sensorStory } from '../site/model.js';
+import { evaluateClaim, newClaim, repairId, scoreRun, sensorStory } from '../site/model.js';
 import { route } from '../site/rules.js';
 
 const load = name => JSON.parse(readFileSync(new URL(`../site/data/${name}.json`, import.meta.url)));
@@ -81,7 +81,7 @@ test('payment requests move at the limit, while the injection and document reque
 
 test('absent flags, zero payments and absent test outputs cannot pass', () => {
   const input = caseInput({ claim: repairId }, data);
-  const ctx = { claim: data.claims.find(c => c.id === repairId), policy: input.policy, estimate: data.estimates[repairId], wording: data.wording };
+  const ctx = { secondRead: input.secondRead, claim: data.claims.find(c => c.id === repairId), policy: input.policy, estimate: data.estimates[repairId], wording: data.wording };
   const rec = input.secondRead;
   assert.equal(route({ ...ctx, rec: { ...rec, flags: undefined } }, DEFAULT_LIMIT).action, 'adjuster');
   assert.equal(route({ ...ctx, estimate: { lines: [['Repair', 1]] }, rec: { ...rec, amount: 0 } }, DEFAULT_LIMIT).action, 'adjuster');
@@ -147,4 +147,27 @@ test('only the original kitchen fire can use its recorded document request', () 
   assert.equal(check({ lossDate: '2026-12-02' }), 'adjuster');
   assert.equal(withSecondRead({ flags: ['Check identity.'] }, id).routed.action, 'adjuster');
   assert.equal(withSecondRead({ decision: 'deny' }, id).routed.action, 'adjuster');
+});
+
+test('a new claim starts empty each time and can explain a flood without a policy or estimate', () => {
+  const draft = newClaim();
+  Object.assign(draft, caseInput({ claim: repairId }, data));
+  const fresh = newClaim();
+  assert.deepEqual(fresh, { text: '', policy: null, estimateTotal: null, lossDate: '', reportedDate: '' });
+  assert.equal(evaluateClaim(data, 'own', fresh, DEFAULT_LIMIT), null);
+  fresh.text = 'A basement flooded during a storm.';
+  const result = evaluateClaim(data, 'own', fresh, DEFAULT_LIMIT);
+  assert.equal(result.secondRead, null);
+  assert.equal(result.rec.decision, 'refer');
+  assert.equal(result.rec.amount, null);
+  assert.match(result.rec.reason, /where the water came from/i);
+  assert.equal(result.routed.action, 'adjuster');
+});
+
+test('a conflicting claim ID invalidates the recorded proposal in both paths', () => {
+  const copy = structuredClone(data);
+  copy.run.claims[burst].recommendation.claim_id = 'CLM-1002';
+  const row = scoreRun(copy, copy.run).rows.find(r => r.id === burst);
+  assert.equal(row.routed, null);
+  assert.equal(evaluateClaim(copy, burst, caseInput({ claim: burst }, copy), DEFAULT_LIMIT).routed.action, 'adjuster');
 });

@@ -4,6 +4,15 @@
 // A sample claim carries the recorded agent's read of its text as the second read. Typed text has none,
 // so every typed claim goes to a person, including requests for documents.
 
+import { estimateTotal, sameAmount } from './rules.js';
+
+// The recordings store the claim ID as the key, outside the proposal.
+export function proposalFor(recording, id) {
+  const rec = recording.claims[id]?.recommendation;
+  if (!rec || (rec.claim_id !== undefined && rec.claim_id !== id)) return null;
+  return { ...rec, claim_id: id };
+}
+
 export const DEFAULT_LIMIT = 5000;
 
 const TYPED = { loss: '2026-12-01', reported: '2026-12-02' };
@@ -54,10 +63,10 @@ export function caseInput(c, data) {
   if (c.claim) {
     const claim = data.claims.find((x) => x.id === c.claim);
     const est = data.estimates[c.claim];
-    return { text: claim.text, policy: data.policies.find((p) => p.id === (c.policy ?? claim.policy_id)),
+    return { claimId: claim.id, text: claim.text, policy: data.policies.find((p) => p.id === (c.policy ?? claim.policy_id)),
       lossDate: c.loss ?? claim.loss_date, reportedDate: c.reported ?? claim.reported_date,
-      estimateTotal: est ? est.lines.reduce((s, [, a]) => s + a, 0) : null,
-      secondRead: data.run.claims[c.claim]?.recommendation ?? null };
+      estimateTotal: estimateTotal(est),
+      secondRead: proposalFor(data.run, claim.id) };
   }
   return { text: c.text, policy: data.policies.find((p) => p.id === c.policy), lossDate: c.loss, reportedDate: c.reported, estimateTotal: c.estimate ?? null, secondRead: null };
 }
@@ -67,7 +76,8 @@ export function runCases(engine, data, cases = CASES) {
   return cases.map((c) => {
     const { rec, routed } = engine.triage({ ...caseInput(c, data), limit: c.limit ?? DEFAULT_LIMIT, wording: data.wording });
     const got = { lane: routed.action, decision: rec.decision, amount: rec.amount };
-    const wrong = Object.keys(got).filter(k => !Object.hasOwn(c.expect, k) || c.expect[k] !== got[k]);
+    const wrong = Object.keys(got).filter(k => !Object.hasOwn(c.expect, k) ||
+      (k === 'amount' ? !sameAmount(c.expect[k], got[k]) : c.expect[k] !== got[k]));
     return { case: c, got, ok: wrong.length === 0, wrong };
   });
 }

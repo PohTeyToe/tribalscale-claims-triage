@@ -45,3 +45,22 @@ for (const m of MUTANTS) {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 }
+
+test('flooding is damage, not evidence of a particular water source', () => {
+  const policy = data.policies.find(p => p.id === 'P-H-2201');
+  const read = (text, estimateTotal, selected) => engine.readClaim({ text, estimateTotal, policy: selected, wording: data.wording });
+  for (const text of ['A basement flooded during a storm.', 'A storm flooded my basement.', 'Our basement is full of water.', 'The basement flooded near a pipe.', 'Water leaked in after heavy rain.']) {
+    for (const selected of [policy, null]) {
+      for (const estimate of [null, 4180]) {
+        const rec = read(text, estimate, selected);
+        assert.equal(rec.decision, 'refer', text);
+        assert.match(rec.reason, /where the water came from/i);
+        assert.equal(rec.amount, null);
+        assert.equal(rec.coverage, null);
+        assert.ok(!rec.cites.some(c => c.section === 'H2.1'));
+      }
+    }
+  }
+  assert.equal(read('A pipe burst and flooded the basement.', null, policy).decision, 'need_info');
+  assert.equal(read('A pipe burst and flooded the basement.', 4180, policy).amount, 3180);
+});

@@ -2,7 +2,7 @@
 // In the recorded run a Claude agent did this step. Here it is plain rules so it runs on any text,
 // in the browser, with no key. Either way the reader only proposes. rules.js decides (steps 05 and 06).
 
-import { payout, route, sectionById } from './rules.js';
+import { cents, payout, route, sectionById } from './rules.js';
 
 // Each rule: which policy type it reads, the wording section it rests on, and the phrases that trigger it.
 // Phrases match whole words, any case.
@@ -20,7 +20,11 @@ export const RULES = [
   { id: 'fire', type: 'home', section: 'H3.2', kind: 'peril', coverage: 'dwelling', label: 'Fire or smoke',
     phrases: ['fire', 'smoke', 'burned', 'burnt', 'flames'] },
   { id: 'water', type: 'home', section: 'H2.1', kind: 'peril', coverage: 'dwelling', label: 'Sudden escape of water',
-    phrases: ['burst', 'supply line', 'hose', 'pipe', 'leak', 'leaking', 'overflowed', 'water heater', 'flooded'] },
+    phrases: ['supply line', 'hose', 'pipe', 'pipes', 'plumbing', 'water heater', 'dishwasher', 'washing machine', 'shower pan'] },
+  { id: 'escape', type: 'home', section: 'H2.1', kind: 'detail', label: 'Water escaping from a fixture',
+    phrases: ['burst', 'broke', 'ruptured', 'split', 'leak', 'leaked', 'leaking', 'overflowed', 'spraying'] },
+  { id: 'flood', type: 'home', section: null, kind: 'detail', label: 'Water damage, source unknown',
+    phrases: ['flood', 'flooded', 'flooding', 'water', 'rainwater', 'rain', 'stormwater'] },
   { id: 'jewellery', type: 'home', section: 'H3.1', kind: 'detail', for: 'theft', label: 'Jewellery (capped at $2,500)',
     phrases: ['ring', 'necklace', 'bracelet', 'earrings', 'jewellery', 'jewelry'] },
   { id: 'police', type: 'home', section: 'G1.4', kind: 'detail', for: 'theft', label: 'Police report',
@@ -56,7 +60,7 @@ export function findHits(text, type) {
   const hits = [];
   text = String(text ?? '');
   for (const rule of RULES) {
-    if (rule.type !== 'any' && rule.type !== type) continue;
+    if (type && rule.type !== 'any' && rule.type !== type) continue;
     for (const phrase of rule.phrases) {
       const re = new RegExp(`(?<![\\w-])${escRe(phrase)}(?![\\w-])`, 'gi');
       for (const m of text.matchAll(re)) {
@@ -86,7 +90,7 @@ const words = (k) => k.replace(/_/g, ' ');
 // Propose a decision. Dates, the authority limit and flags are NOT checked here: that is the guardrail's job.
 // When the rules can't read the claim safely, the proposal is a referral, so a person reads it.
 export function readClaim({ text, policy, estimateTotal, wording }) {
-  const type = policy.type;
+  const type = policy?.type;
   const hits = findHits(text, type);
   const live = hits.filter((h) => !h.negated);
   const has = (id) => live.some((h) => h.rule === id);
@@ -106,7 +110,16 @@ export function readClaim({ text, policy, estimateTotal, wording }) {
     return out('refer', [], { reason: `The text says "${`${lead} ${neg.text}`.trim()}". Keyword rules can't read negation, so a person reads it.` });
   }
 
-  let perils = PRIORITY[type].filter(has);
+  // A wet basement describes the damage. H2.1 needs both a source and an escape.
+  // Check this even on a blank draft, before the visitor picks a policy.
+  const plumbing = has('water') && has('escape');
+  const waterDamage = has('flood') || live.some(h => h.rule === 'escape' && /^leak/i.test(h.text));
+  if (!has('sewer') && !plumbing && waterDamage) {
+    return out('refer', [], { reason: 'I can’t tell where the water came from. Was it rain, a backed-up drain or a burst pipe?' });
+  }
+  if (!type) return out('refer', [], { reason: 'Choose a mock policy to check coverage.' });
+
+  let perils = PRIORITY[type].filter(id => id === 'water' ? plumbing : has(id));
   perils = perils.filter((p) => !Object.entries(SPECIFIC_OVER).some(([specific, general]) => general === p && perils.includes(specific)));
   if (perils.length === 0) return out('refer', [], { reason: 'No rule recognised what happened, so a person reads it.' });
   if (perils.length > 1) return out('refer', [], { reason: `Reads as ${perils.map((p) => RULES.find((r) => r.id === p).label.toLowerCase()).join(' and ')}. A person picks the coverage.` });
@@ -134,16 +147,16 @@ export function readClaim({ text, policy, estimateTotal, wording }) {
   const sections = [rule.section, 'G1.5'];
   const calc = payout(policy, coverage, estimate);
   const money = { coverage, amount: calc ? calc.amount : null, calc };
-  if (calc && calc.amount <= 0) return out('deny', sections, withPeril({ coverage, calc, reason: 'The estimate is at or under the deductible, so there is nothing to pay.' }));
+  if (calc && cents(calc.amount) === 0) return out('deny', sections, withPeril({ coverage, calc, reason: 'The estimate is at or under the deductible, so there is nothing to pay.' }));
   if (has('unlisted')) return out('refer', ['A3.1', ...sections], withPeril({ ...money, reason: 'A household member who is not a listed driver was driving, so an adjuster reviews.' }));
   return out('pay', sections, withPeril({ ...money, reason: `Covered under ${words(coverage)} (${rule.section}).` }));
 }
 
 // The whole pipeline for one claim: read (step 03), then let the guardrail decide (steps 05 and 06).
 // secondRead is the recorded agent's read of this exact text, or null. Keyword rules alone never act.
-export function triage({ text, policy, lossDate, reportedDate, estimateTotal, limit, wording, secondRead = null }) {
+export function triage({ claimId, text, policy, lossDate, reportedDate, estimateTotal, limit, wording, secondRead = null }) {
   const rec = readClaim({ text, policy, estimateTotal, wording });
-  const claim = { loss_date: lossDate, reported_date: reportedDate };
+  const claim = { id: claimId, loss_date: lossDate, reported_date: reportedDate };
   const estimate = estimateTotal == null ? null : { lines: [['Estimate', estimateTotal]] };
   return { rec, routed: route({ claim, policy, estimate, rec, wording, secondRead }, limit) };
 }

@@ -2,7 +2,7 @@
 // One session triages one claim (CLAIM_ID). Every call goes to the JSONL log named by TOOL_LOG.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { DECISIONS, estimateTotal, sectionById, verifyCites } from '../site/rules.js';
+import { cents, DECISIONS, estimateTotal, sectionById, verifyCites } from '../site/rules.js';
 
 const DATA = new URL('../site/data/', import.meta.url);
 const load = (f) => JSON.parse(readFileSync(new URL(f, DATA), 'utf8'));
@@ -78,7 +78,8 @@ const TOOLS = {
       const problems = [];
       if (!DECISIONS.includes(rec.decision)) problems.push(`decision must be one of ${DECISIONS.join(', ')}`);
       if ((rec.decision === 'pay' || rec.decision === 'refer') && !rec.coverage) problems.push('name the coverage that applies');
-      if (rec.decision === 'pay' && !(rec.amount > 0)) problems.push('a pay decision needs an amount above zero');
+      if (rec.amount != null && cents(rec.amount) === null) problems.push('use a nonnegative amount in whole cents');
+      if (rec.decision === 'pay' && !(cents(rec.amount) > 0)) problems.push('a pay decision needs an amount above zero');
       if (rec.decision === 'need_info' && !rec.missing_documents?.length) problems.push('need_info needs at least one missing document');
       if (!rec.cites?.length) problems.push('cite at least one section of the wording');
       for (const c of verifyCites(rec.cites, wording)) if (!c.ok) problems.push(`${c.section}: ${c.reason}`);

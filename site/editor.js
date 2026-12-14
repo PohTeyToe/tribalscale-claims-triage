@@ -1,7 +1,8 @@
 import { $, claimOptions, esc, illustration, money, names, propose, reduce, reveal } from './ui.js';
 import { RULES, visibleHits } from './reader.js';
 import { caseInput, DEFAULT_LIMIT } from './cases.js';
-import { evaluateClaim, repairId } from './model.js';
+import { cents } from './rules.js';
+import { evaluateClaim, newClaim, repairId } from './model.js';
 
 const steps = ['Ingest inputs', 'Call internal tools and APIs', 'Reason across policies',
   'Generate outputs', 'Route exceptions to humans', 'Execute actions when permitted'];
@@ -18,7 +19,7 @@ function setupBook(wording) {
   const section = () => { $('quote').textContent = wording.sections.find(s => s.id === $('section').value).text; };
   function rule() {
     const r = RULES.find(x => x.id === $('rule').value);
-    $('phrases').innerHTML = `<p>${r.type === 'any' ? 'Any policy · Raises a flag' : r.type + ' · ' + r.section}</p>
+    $('phrases').innerHTML = `<p>${r.type === 'any' ? 'Any policy · Raises a flag' : r.section ? r.type + ' · ' + r.section : 'Home · Ask about the source'}</p>
       ${r.phrases.map(p => `<mark>${esc(p)}</mark>`).join(' ')}`;
     if (r.section) $('section').value = r.section;
     section();
@@ -60,8 +61,8 @@ function showResult(input, result) {
   $('result').innerHTML = `${illustration(rec)}<p class="eyebrow">Proposed · ${propose(rec)}</p><h3>${routed.actionLabel}</h3><p>${esc(reason)}</p>`;
   const sections = [
     `<p>Loss · ${input.lossDate || 'Missing'}<br>Reported · ${input.reportedDate || 'Missing'}</p>`,
-    `<p>${policy.id} · ${policy.type} · ${policy.period_start} to ${policy.period_end}
-      ${policy.cancelled_on ? ' · Cancelled ' + policy.cancelled_on : ''}</p>
+    `<p>${policy ? `${policy.id} · ${policy.type} · ${policy.period_start} to ${policy.period_end}
+      ${policy.cancelled_on ? ' · Cancelled ' + policy.cancelled_on : ''}` : 'No policy selected'}</p>
       <p>${estimateTotal == null ? 'No estimate' : 'Estimate ' + money(estimateTotal)} · Local mock files</p>`,
     `<p>Keyword rules read your text in this browser.</p>
       <p>${secondRead ? 'Recorded second read · ' + propose(secondRead) : 'No second read. A person must review this claim.'}</p>
@@ -95,13 +96,13 @@ export function setupEditor(data) {
   const ids = data.claims.map(c => c.id);
   let selected = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0];
   const originals = Object.fromEntries(ids.map(id => [id, caseInput({ claim: id }, data)]));
-  originals.own = { ...originals[ids[0]], text: '', secondRead: null };
+  originals.own = newClaim();
   const inputs = structuredClone(originals);
   const results = {};
   setupBook(data.wording);
   $('steps').innerHTML = steps.map(s => `<details><summary>${s}</summary><div></div></details>`).join('');
   $('claim').innerHTML = claimOptions([...ids, 'own']);
-  $('policy').innerHTML = data.policies.map(p => `<option value="${p.id}">${p.type} · ${esc(p.holder)}</option>`).join('');
+  $('policy').innerHTML = '<option value="">Choose a policy</option>' + data.policies.map(p => `<option value="${p.id}">${p.type} · ${esc(p.holder)}</option>`).join('');
   const range = $('limit');
   range.min = 0;
   range.max = Math.max(...Object.values(data.key.claims).map(k => k.amount || 0));
@@ -129,7 +130,7 @@ export function setupEditor(data) {
     $('claim').value = id;
     $('text').value = input.text;
     $('text').scrollTop = 0;
-    $('policy').value = input.policy.id;
+    $('policy').value = input.policy?.id ?? '';
     $('lossDate').value = input.lossDate;
     $('reportedDate').value = input.reportedDate;
     $('estimate').value = input.estimateTotal ?? '';
@@ -140,10 +141,10 @@ export function setupEditor(data) {
   function edit() {
     const estimate = $('estimate');
     inputs[selected] = {
-      text: $('text').value, policy: data.policies.find(p => p.id === $('policy').value),
+      text: $('text').value, policy: data.policies.find(p => p.id === $('policy').value) ?? null,
       lossDate: $('lossDate').value, reportedDate: $('reportedDate').value,
       estimateTotal: estimate.value === '' ? null : estimate.valueAsNumber,
-      invalid: !estimate.validity.valid || (estimate.value !== '' && !Number.isSafeInteger(Math.round(estimate.valueAsNumber * 100))),
+      invalid: !estimate.validity.valid || (estimate.value !== '' && cents(estimate.valueAsNumber) === null),
     };
     refresh();
   }
@@ -159,7 +160,12 @@ export function setupEditor(data) {
     reveal($('result'));
   };
   $('inspect').onclick = () => { $('estimate-sheet').close(); select(repairId, true); };
-  $('own').onclick = () => { select('own'); $('text').focus(); };
+  $('own').onclick = () => {
+    inputs.own = newClaim();
+    select('own');
+    document.querySelector('.adjust').open = true;
+    $('text').focus();
+  };
   $('claim').onchange = e => select(e.target.value);
   $('reset').onclick = () => { inputs[selected] = { ...originals[selected] }; select(selected); };
   range.oninput = () => refresh(true);

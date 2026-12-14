@@ -3,7 +3,7 @@
 
 export const MUTANTS = [
   { id: 'deductible', title: 'Forget the deductible', file: 'rules.js',
-    find: 'Math.min(total - cov.deductible, cov.limit)', replace: 'Math.min(total, cov.limit)' },
+    find: 'Math.min(total - deductible, limit)', replace: 'Math.min(total, limit)' },
   { id: 'late', title: 'Late reports slip through', file: 'rules.js',
     find: 'late <= 30,', replace: 'late <= 60,' },
   { id: 'cancelled', title: 'Cancelled policies stay live', file: 'rules.js',
@@ -11,7 +11,7 @@ export const MUTANTS = [
   { id: 'flags', title: 'Flags stop blocking', file: 'rules.js',
     find: "add('flags', flags.length === 0,", replace: "add('flags', true," },
   { id: 'limit', title: 'Limit check off by one', file: 'rules.js',
-    find: 'rec.amount <= authorityLimit,', replace: 'rec.amount < authorityLimit,' },
+    find: 'proposed <= limit;', replace: 'proposed < limit;' },
   { id: 'gradual', title: 'Slow leaks read as sudden', file: 'reader.js',
     find: "if (peril === 'water' && has('gradual'))", replace: "if (peril === 'water' && false)" },
 ];

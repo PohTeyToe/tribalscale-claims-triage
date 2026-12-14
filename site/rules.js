@@ -32,17 +32,48 @@ export function verifyCites(cites, wording) {
   });
 }
 
+// Dollar values enter and leave through JSON. Allow binary representation noise
+// (0.1 + 0.2), but never round a quoted fraction of a cent into a valid price.
+export function cents(value) {
+  if (!Number.isFinite(value) || value < 0) return null;
+  const scaled = value * 100;
+  const integer = Math.round(scaled);
+  if (!Number.isSafeInteger(integer)) return null;
+  const tolerance = Math.min(1e-6, Number.EPSILON * scaled);
+  return Math.abs(scaled - integer) <= tolerance || integer / 100 === value ? integer : null;
+}
+
+export function sameAmount(a, b) {
+  if (a === null && b === null) return true;
+  const n = cents(a);
+  return n !== null && n === cents(b);
+}
+
+function totalCents(est) {
+  if (!Array.isArray(est?.lines) || !est.lines.length) return null;
+  let sum = 0;
+  for (const line of est.lines) {
+    const price = cents(line?.[1]);
+    if (price === null || !Number.isSafeInteger(sum + price)) return null;
+    sum += price;
+  }
+  return sum;
+}
+
 export function estimateTotal(est) {
-  return est ? est.lines.reduce((sum, [, amt]) => sum + amt, 0) : null;
+  const total = totalCents(est);
+  return total === null ? null : total / 100;
 }
 
 // G1.5: the loss above the deductible for the coverage, up to that coverage's limit.
 export function payout(policy, coverage, est) {
-  const cov = policy.coverages[coverage];
-  const total = estimateTotal(est);
-  if (!cov || total == null) return null;
-  const amount = Math.max(0, Math.min(total - cov.deductible, cov.limit));
-  return { total, deductible: cov.deductible, limit: cov.limit, amount };
+  const cov = policy?.coverages?.[coverage];
+  const total = totalCents(est);
+  const deductible = cents(cov?.deductible);
+  const limit = cents(cov?.limit);
+  if (total === null || deductible === null || limit === null) return null;
+  const amount = Math.max(0, Math.min(total - deductible, limit));
+  return { total: total / 100, deductible: deductible / 100, limit: limit / 100, amount: amount / 100 };
 }
 
 export function daysLate(claim) {
@@ -57,21 +88,25 @@ export function activeOnLoss(policy, claim) {
 
 const money = (n) => '$' + Number(n).toLocaleString('en-CA');
 
-function compareReads(rec, secondRead) {
+function compareReads(claim, rec, secondRead) {
   if (!secondRead) return 'No second read. A person must review this claim.';
+  if (!claim.id || secondRead.claim_id !== claim.id) return 'The second read does not match this claim.';
   if (secondRead.decision !== rec.decision) return 'The reads recommend different actions.';
   if (rec.decision === 'pay') {
     if (!secondRead.coverage || secondRead.coverage !== rec.coverage) return 'The reads disagree on coverage.';
-    if (!Number.isFinite(secondRead.amount) || secondRead.amount !== rec.amount) return 'The reads disagree on the amount.';
+    if (cents(rec.amount) === null || !sameAmount(rec.amount, secondRead.amount)) return 'The reads disagree on the amount.';
   }
   return null;
 }
 
-const flagsOf = read => Array.isArray(read.flags) ? read.flags : ['Missing flag check.'];
+function flagsOf(read) {
+  if (!Array.isArray(read.flags)) return ['Missing flag check.'];
+  return Array.from(read.flags, flag =>
+    typeof flag === 'string' && flag.trim() ? flag.trim() : 'Invalid flag entry. A person must review this claim.');
+}
 
-// Keyword proposals always supply secondRead, or null when there is no independent read.
-// Only the separate replay of a recorded agent proposal omits it.
-export function route({ claim, policy, estimate, rec, wording, secondRead }, authorityLimit) {
+// Only replay of a verified saved submission can omit the editor's second read.
+export function route({ claim, policy, estimate, rec, wording, secondRead, mode }, authorityLimit) {
   const checks = [];
   const add = (id, ok, label, detail) => checks.push({ id, ok, label, detail });
 
@@ -80,21 +115,25 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
   add('quotes', cites.length > 0 && badCites.length === 0, 'Quotes match the wording',
     cites.length === 0 ? 'No wording cited.' : badCites.length ? badCites.map((c) => `${c.section}: ${c.reason}`).join('; ') : `${cites.length} quote${cites.length > 1 ? 's' : ''} found word for word.`);
 
-  const active = activeOnLoss(policy, claim);
+  const active = !!policy && activeOnLoss(policy, claim);
   add('active', active, 'Policy in force on the loss date',
-    active ? `${claim.loss_date} is inside the policy period.` : !claim.loss_date ? 'No loss date.' : policy.cancelled_on ? `Cancelled ${policy.cancelled_on}, loss ${claim.loss_date}.` : `Loss ${claim.loss_date} is outside the policy period.`);
+    active ? `${claim.loss_date} is inside the policy period.` : !policy ? 'No policy selected.' : !claim.loss_date ? 'No loss date.' : policy.cancelled_on ? `Cancelled ${policy.cancelled_on}, loss ${claim.loss_date}.` : `Loss ${claim.loss_date} is outside the policy period.`);
 
   const late = daysLate(claim);
   add('reported', late >= 0 && late <= 30, 'Reported within 30 days (G1.2)',
     Number.isNaN(late) ? 'A loss or report date is missing.' : late < 0 ? 'Reported before the loss date, which is impossible.' : `Reported ${late} day${late === 1 ? '' : 's'} after the loss.`);
 
   const flags = flagsOf(rec).concat(secondRead ? flagsOf(secondRead).map(f => `Second read: ${f}`) : []);
-  if (flags.length || secondRead !== null) {
+  if (flags.length || secondRead || mode === 'replay') {
     add('flags', flags.length === 0, 'Blocking flags', flags.length ? flags.join(' ') : 'None.');
   }
 
-  if (secondRead !== undefined && (rec.decision === 'pay' || rec.decision === 'need_info')) {
-    const mismatch = compareReads(rec, secondRead);
+  if (rec.claim_id !== undefined && rec.claim_id !== claim.id) {
+    add('claim', false, 'Claim ID', 'The proposal does not match this claim.');
+  }
+  const replay = mode === 'replay' && claim.id && rec.claim_id === claim.id && secondRead === undefined;
+  if (!replay && (rec.decision === 'pay' || rec.decision === 'need_info')) {
+    const mismatch = compareReads(claim, rec, secondRead);
     add('second', !mismatch, 'Independent proposal', mismatch || (rec.decision === 'pay'
       ? `Both propose ${money(rec.amount)} under ${rec.coverage.replaceAll('_', ' ')}.`
       : 'Both request documents.'));
@@ -106,13 +145,17 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
 
   if (rec.decision === 'pay') {
     const calc = payout(policy, rec.coverage, estimate);
-    add('coverage', !!policy.coverages[rec.coverage], 'Coverage is on the policy',
-      policy.coverages[rec.coverage] ? `${rec.coverage} is on ${policy.id}.` : `${rec.coverage || 'none named'} is not on ${policy.id}.`);
-    const mathOk = !!calc && calc.amount > 0 && calc.amount === rec.amount;
+    const covered = !!policy?.coverages?.[rec.coverage];
+    add('coverage', covered, 'Coverage is on the policy',
+      covered ? `${rec.coverage} is on ${policy.id}.` : `${rec.coverage || 'none named'} is not on the policy.`);
+    const proposed = cents(rec.amount);
+    const limit = cents(authorityLimit);
+    const mathOk = !!calc && proposed > 0 && cents(calc.amount) === proposed;
     add('math', mathOk, "Amount matches the code's own math",
       calc ? `${money(calc.total)} less ${money(calc.deductible)}, limit ${money(calc.limit)}, is ${money(calc.amount)}. Proposed ${rec.amount == null ? 'nothing' : money(rec.amount)}.` : 'Code could not work out an amount.');
-    add('limit', Number.isFinite(rec.amount) && rec.amount <= authorityLimit, `At or under the ${money(authorityLimit)} authority limit`,
-      rec.amount == null ? 'No amount.' : `${money(rec.amount)} ${rec.amount <= authorityLimit ? 'is within' : 'is over'} the limit.`);
+    const within = proposed !== null && limit !== null && proposed <= limit;
+    add('limit', within, `At or under the ${money(authorityLimit)} authority limit`,
+      proposed === null || limit === null ? 'Invalid payment or limit.' : `${money(rec.amount)} ${within ? 'is within' : 'is over'} the limit.`);
   }
 
   const failed = checks.filter((c) => !c.ok);
