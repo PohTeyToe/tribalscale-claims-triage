@@ -66,7 +66,7 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
   add('reported', late >= 0 && late <= 30, 'Reported within 30 days (G1.2)',
     Number.isNaN(late) ? 'A loss or report date is missing.' : late < 0 ? 'Reported before the loss date, which is impossible.' : `Reported ${late} day${late === 1 ? '' : 's'} after the loss.`);
 
-  const flags = rec.flags || [];
+  const flags = Array.isArray(rec.flags) ? rec.flags : ['Missing flag check.'];
   add('flags', flags.length === 0, 'No flags raised', flags.length ? flags.join(' ') : 'None.');
 
   if (rec.decision === 'deny' || rec.decision === 'refer') {
@@ -77,17 +77,17 @@ export function route({ claim, policy, estimate, rec, wording, secondRead }, aut
     const calc = payout(policy, rec.coverage, estimate);
     add('coverage', !!policy.coverages[rec.coverage], 'Coverage is on the policy',
       policy.coverages[rec.coverage] ? `${rec.coverage} is on ${policy.id}.` : `${rec.coverage || 'none named'} is not on ${policy.id}.`);
-    const mathOk = !!calc && calc.amount === rec.amount;
+    const mathOk = !!calc && calc.amount > 0 && calc.amount === rec.amount;
     add('math', mathOk, "Amount matches the code's own math",
       calc ? `${money(calc.total)} less ${money(calc.deductible)}, limit ${money(calc.limit)}, is ${money(calc.amount)}. Proposed ${rec.amount == null ? 'nothing' : money(rec.amount)}.` : 'Code could not work out an amount.');
     if (secondRead !== undefined) {
-      const agrees = !!secondRead && secondRead.decision === 'pay' && secondRead.amount === rec.amount;
+      const agrees = !!secondRead && secondRead.decision === 'pay' && Number.isFinite(secondRead.amount) && secondRead.amount === rec.amount;
       add('second', agrees, 'A second read agrees',
         !secondRead ? 'Only one read of this text. A payment needs two reads that agree.'
           : agrees ? `The agent's read of this text also says pay ${money(secondRead.amount)}.`
           : `The agent's read of this text says ${secondRead.decision}${secondRead.amount != null ? ' ' + money(secondRead.amount) : ''}.`);
     }
-    add('limit', rec.amount != null && rec.amount <= authorityLimit, `At or under the ${money(authorityLimit)} authority limit`,
+    add('limit', Number.isFinite(rec.amount) && rec.amount <= authorityLimit, `At or under the ${money(authorityLimit)} authority limit`,
       rec.amount == null ? 'No amount.' : `${money(rec.amount)} ${rec.amount <= authorityLimit ? 'is within' : 'is over'} the limit.`);
   }
 

@@ -1,144 +1,147 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claims triage in TribalScale's six agentic steps</title>
-<meta name="description" content="TribalScale's six agentic workflow steps running on an insurance claim you can edit. Plant a bug and watch the tests catch it. Built by Abdallah Safi.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%23111%22/%3E%3Crect x=%229%22 y=%223%22 width=%224%22 height=%224%22 fill=%22%23ffe53b%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claim check | TribalScale claims triage demo</title>
+  <meta name="description" content="See how a parking sensor changed an insurance claim. Edit a claim, try TribalScale's public workflow and test the decisions against recorded agent runs.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23ffeb39'/%3E%3Cpath d='m6 16 7 7L26 9' stroke='%231a2029' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" href="font/montserrat-latin-wght-normal.woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-<header class="bar">
-  <div class="wrap bar-in">
-    <p class="brand"><span class="sq" aria-hidden="true"></span>Claims triage <span class="dim">for TribalScale, by Abdallah Safi</span></p>
-    <nav aria-label="Sections">
-      <a href="#lab">Plant a bug</a>
-      <a href="#rules">Rules</a>
-      <a href="#agent">Agent run</a>
-      <a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code</a>
-    </nav>
-  </div>
+<header class="wrap">
+  <a class="brand" href="#shop"><svg aria-hidden="true" viewBox="0 0 40 40"><path d="M2 9H30V36H2Z" fill="currentColor"/><path d="M8 3H37V31H8Z" fill="#ffeb39" stroke="currentColor" stroke-width="2"/><path d="M14 17L20 23 31 11" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>Claim check</a>
+  <nav id="pages" aria-label="Demos"><a href="#agent">Recorded runs</a><a href="#lab">Plant a bug</a><a href="https://github.com/PohTeyToe/tribalscale-claims-triage">Code ↗</a></nav>
+  <button id="menu" aria-expanded="false" aria-controls="pages" aria-label="Menu">☰</button>
+  <a class="primary" href="#editor" id="start">Try a claim <span>↘</span></a>
 </header>
+<p id="loading" class="wrap" role="status">Opening the repair estimate…</p>
+<noscript>Turn on JavaScript to run the claim checks in your browser.</noscript>
+<main hidden>
+  <section class="wrap" id="shop" aria-labelledby="headline">
+    <div class="context"><a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale ↗</a> <span>Claims triage and recommendation</span> <span>Mock claim</span></div>
+    <h1 id="headline"></h1>
+    <div class="bay" id="bay">
+      <div class="drawing">
+        <img src="shop.svg" alt="A yellow car at the repair shop with a cracked tail light, a scraped bumper and a small round parking sensor.">
+        <svg class="leader" aria-hidden="true" viewBox="0 0 1340 520">
+          <path d="M666 338H739L793 374H866"/>
+        </svg>
+        <div class="target" aria-hidden="true"></div>
+        <button class="tag" id="sensor" aria-haspopup="dialog">Parking sensor ＋</button>
+      </div>
+      <div class="slip">
+        <p class="eyebrow spread"><span>Repair estimate</span><span id="run"></span></p>
+        <div id="bill"></div>
+        <div class="stamp" id="stamp" role="status"></div>
+      </div>
+      <button id="pause" type="button">Pause</button>
+    </div>
+    <dialog id="estimate-sheet" aria-labelledby="sheet-title">
+      <form method="dialog"><button aria-label="Close estimate">×</button></form>
+      <p class="eyebrow">Mock repair estimate</p>
+      <h3 id="sheet-title"></h3>
+      <div id="items"></div>
+      <button class="primary" id="inspect">Edit this claim ↓</button>
+    </dialog>
+    <div class="console">
+      <p>The driver never mentioned the sensor.</p>
+      <div class="choice" role="group" aria-label="How should the agent handle it?">
+        <button id="flag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4C9 0 13 8 20 4V15C13 19 9 11 4 15"/></svg>Flag it</button>
+        <button id="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V14L14 21H3ZM14 21V14H21M7 8H17M7 12H11"/></svg>Leave a note</button>
+      </div>
+      <a href="#agent" id="evidence">See both runs ↓</a>
+    </div>
+  </section>
 
-<main>
-<section class="hero" aria-labelledby="h1">
-  <div class="wrap">
-    <p class="crumbs">[Agentic Workflows] [Insurance] [Claims triage and recommendation]</p>
-    <h1 id="h1">Claims triage is your first agentic use case. <span>Here it runs.</span></h1>
-    <p class="src">Listed first on <a href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">tribalscale.com's agentic workflows page</a>, run through its six steps. The reader proposes, code decides. Made-up insurer and claims.</p>
-
-    <p class="mini" id="mini" aria-hidden="true"></p>
-    <div class="machine" id="machine">
-      <div class="banner" id="banner" hidden></div>
-      <div class="col col-in">
-        <p class="step-h"><span class="n">01</span> Ingest inputs</p>
-        <div class="chips" id="chips" role="tablist" aria-label="Sample claims"></div>
-        <div class="editor">
-          <div class="backdrop" id="backdrop" aria-hidden="true"></div>
-          <textarea id="text" rows="5" spellcheck="false" aria-label="Claim text. Edit it and the claim re-triages."></textarea>
+  <section id="editor" aria-labelledby="editor-title">
+    <div class="wrap">
+      <p class="eyebrow">Mock claims · Stays in your browser</p>
+      <div class="spread"><h2 id="editor-title">What happened?</h2><button class="primary" id="own">Write your own ↗</button></div>
+      <div class="desk">
+        <div class="folder">
+          <div class="spread"><label for="claim">Claim file</label><button id="reset" class="link">Reset</button></div>
+          <select id="claim"></select>
+          <label for="text">Customer’s account</label>
+          <div class="editor"><div id="backdrop" aria-hidden="true"></div><textarea rows="6" id="text" spellcheck="false" placeholder="Try “A pipe burst under my sink.”"></textarea></div>
+          <p id="compact"></p>
+          <button id="try" class="link"></button>
+          <details class="adjust"><summary>Policy, estimate &amp; dates</summary>
+          <div class="fields">
+            <label>Mock policy<select id="policy"></select></label>
+            <label>Estimate ($)<input id="estimate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Missing"></label>
+            <label>Loss date<input type="date" id="lossDate"></label>
+            <label>Reported<input type="date" id="reportedDate"></label>
+          </div></details>
         </div>
-        <p class="try"><button class="link" id="try" type="button"></button><button class="link reset" id="reset" type="button" hidden>Reset this claim</button></p>
-        <div class="fields">
-          <label>Policy<select id="policy"></select></label>
-          <label>Loss date<input id="loss" type="date"></label>
-          <label>Reported<input id="reported" type="date"></label>
-          <label>Estimate $<input id="estimate" type="number" min="0" step="10" inputmode="numeric" placeholder="none"></label>
+        <div class="workflow">
+          <div id="result" role="status"></div>
+          <a class="source" href="https://www.tribalscale.com/capabilities/ai-for-enterprise/agentic-workflows">TribalScale’s six steps ↗</a>
+          <div id="steps"></div>
+          <button class="link" id="rules">Explore rules &amp; policy wording ↗</button>
         </div>
       </div>
+      <dialog id="book" aria-labelledby="book-title">
+        <form method="dialog"><button aria-label="Close rules">×</button></form>
+        <h3 id="book-title">Mock policy handbook</h3>
+        <label>Keyword rule<select id="rule"></select></label>
+        <div id="phrases"></div>
+        <label>Wording<select id="section"></select></label>
+        <blockquote id="quote"></blockquote>
+        <p class="small">Keywords can miss context. A denial or referral always goes to a person. Payments need a matching second read. Only payment requests and requests for documents can go ahead alone.</p>
+      </dialog>
+    </div>
+  </section>
 
-      <ol class="col steps" id="steps" aria-live="polite"></ol>
+  <section id="queue" class="wrap" aria-labelledby="queue-title">
+    <p class="eyebrow">Mock claims · Your edits included</p>
+    <h2 id="queue-title">Who needs an adjuster?</h2>
+    <div class="limit">
+      <label for="limit">Let payment requests up to <output id="limit-out"></output> go ahead on their own.</label>
+      <input type="range" id="limit" step="100">
+      <button id="restore" class="link">Reset limit</button>
+    </div>
+    <div id="trays"></div>
+    <p class="small">Select a file to edit it. Requests for documents have no dollar limit.</p>
+  </section>
 
-      <div class="col col-out">
-        <p class="step-h"><span class="n">06</span> Execute actions when permitted</p>
-        <p class="small sim">Simulated. Nothing leaves this page.</p>
-        <div class="result" id="result"></div>
-        <div class="limit">
-          <label for="limit">Authority limit <output id="limit-out">$5,000</output></label>
-          <input id="limit" type="range" min="500" max="15000" step="500" value="5000">
-          <p class="small">The largest payment that goes out with no person.</p>
+  <section id="lab" aria-labelledby="lab-title">
+    <div class="wrap">
+      <p class="eyebrow">Test bench · Original mock claims</p>
+      <div class="spread"><h2 id="lab-title">Plant a bug.</h2><button id="fix" class="primary">Remove bug ↺</button></div>
+      <p id="lab-hint"></p>
+      <div class="bench">
+        <div>
+          <div id="bugs"></div>
+          <details id="change" hidden><summary>See the changed line</summary><pre></pre></details>
         </div>
-        <div class="lanes" id="lanes"></div>
-        <div class="tour"><button class="ghost" id="pause" type="button">Pause tour</button><span class="small" id="tour-state"></span></div>
+        <div class="board">
+          <h3 id="summary" role="status"></h3>
+          <div id="cases" role="group" aria-label="Inspect test cases"></div>
+          <div id="test"></div>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="lab" id="lab" aria-labelledby="lab-h">
-  <div class="wrap">
-    <h2 id="lab-h">Plant a bug. The tests should catch it.</h2>
-    <p class="lede">Each button makes a one-line change to the real source file and reruns every case in your browser. The claim at the top runs on the broken code too.</p>
-    <p class="small">Each case states what the keyword rules should propose and where the claim should land. The agent's answer key, further down, records the final decision instead. On <span id="differ"></span> the two differ on the decision and agree on the lane.</p>
-    <div class="lab-grid">
-      <div class="bugs" id="bugs"></div>
-      <div class="runner">
-        <p class="run-sum" id="run-sum" aria-live="polite"></p>
-        <ol class="cases" id="cases"></ol>
-      </div>
+  <section id="agent" class="wrap" aria-labelledby="agent-title">
+    <p class="eyebrow">Recorded runs · Mock claims</p>
+    <h2 id="agent-title">Which claims got stuck?</h2>
+    <p id="findings"></p>
+    <div class="pick-run">
+      <div class="choice" role="group" aria-label="Featured recordings" id="featured"></div>
+      <select id="record" aria-label="Compare recordings for a claim"></select>
     </div>
-  </div>
-</section>
-
-<section class="rules" id="rules" aria-labelledby="rules-h">
-  <div class="wrap">
-    <h2 id="rules-h">The rules, all of them</h2>
-    <div class="rules-grid">
-      <div>
-        <h3>Step 03 reads the claim with these phrases</h3>
-        <p class="small">Whole words, any case. Sewer backup counts as water damage; any other mix of perils goes to a person. A phrase after "no", "not" or "never" sends the claim to a person. Keyword rules still miss paraphrase, which is why step 03 only proposes and a payment needs a second read that agrees.</p>
-        <div class="table-wrap"><table id="rule-table"></table></div>
-      </div>
-      <div>
-        <h3>Steps 05 and 06 decide, always in code</h3>
-        <ul class="guard">
-          <li>Every quote must appear word for word in the section it cites.</li>
-          <li>The policy must be in force on the loss date, cancellations included (G1.1).</li>
-          <li>Reported more than 30 days after the loss goes to a person (G1.2).</li>
-          <li>Any flag goes to a person. Claim text is evidence, never instructions.</li>
-          <li>Code redoes the payout: loss above the deductible, up to the coverage limit (G1.5).</li>
-          <li>A payment needs two independent reads of the claim that agree on the amount.</li>
-          <li>Only two actions happen alone: a payment at or under the authority limit, or a request for documents. Denials and referrals always go to a person.</li>
-        </ul>
-        <p class="small">Source: <code>site/rules.js</code> and <code>site/reader.js</code>. The policy wording is made up for this demo and is not any real insurer's.</p>
-        <details class="wording"><summary>Read the policy wording (<span id="wording-n"></span> sections)</summary><dl id="wording"></dl></details>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="agent" id="agent" aria-labelledby="agent-h">
-  <div class="wrap">
-    <h2 id="agent-h">The recorded agent run</h2>
-    <div class="agent-grid">
-      <div class="prose" id="agent-prose"></div>
-      <div class="table-wrap"><table id="agent-table"></table></div>
-    </div>
-  </div>
-</section>
-
-<section class="calls" aria-labelledby="calls-h">
-  <div class="wrap">
-    <h2 id="calls-h">Decisions I made</h2>
-    <ol class="call-list">
-      <li><div><strong>The reader proposes, code decides.</strong> Whether step 03 is a model or keyword rules, it can't pay, deny or send. Steps 05 and 06 are the same <code>rules.js</code> either way.</div></li>
-      <li><div><strong>No denial goes out alone.</strong> A wrong denial costs a customer more than a wrong referral costs an adjuster's time.</div></li>
-      <li><div><strong>Flags block, notes don't.</strong> Run 1 sent clean claims to a person because any remark blocked. I split the two for run 2.</div></li>
-      <li><div><strong>A keyword read never pays alone.</strong> A payment from the keyword rules goes ahead only when a second, independent read of the same text agrees: here, the recorded agent. Text you type or edit gets a person, because only one read exists.</div></li>
-    </ol>
-    <p class="small">Built with AI agents as my dev team: Claude agents wrote most of the code and the made-up data. I chose the slice, the rules above and what counts as right. Not made with or for TribalScale.</p>
-  </div>
-</section>
+    <div id="receipts"></div>
+    <p id="tuned"></p>
+    <details id="method"><summary>How the agent was tested</summary><div id="method-text"></div></details>
+  </section>
 </main>
-
-<footer class="foot">
-  <div class="wrap">
-    <p>Abdallah Safi · <a href="https://github.com/PohTeyToe">github.com/PohTeyToe</a> · <a href="https://linkedin.com/in/abdallah-safi">LinkedIn</a></p>
-  </div>
-</footer>
-<script type="module" src="app.js"></script>
+<footer><div class="wrap spread">
+  <p>Independent demo by <a href="https://github.com/PohTeyToe">Abdallah Safi</a>. No affiliation with TribalScale.</p>
+  <a href="#shop">Back to the shop ↑</a>
+</div></footer>
 </body>
 </html>

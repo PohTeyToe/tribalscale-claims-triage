@@ -1,0 +1,68 @@
+import { caseInput, DEFAULT_LIMIT } from './cases.js';
+import { DECISIONS, route, payout, verifyCites } from './rules.js';
+import { triage } from './reader.js';
+
+export const repairId = 'CLM-1003';
+
+// A missing submission must never score as a refusal, a null amount or a referral.
+export function replay(data, recording, id) {
+  const claim = data.claims.find(c => c.id === id);
+  const policy = data.policies.find(p => p.id === claim?.policy_id);
+  const trace = recording.claims[id];
+  const rec = trace?.recommendation;
+  const { wording } = data;
+  if (!claim || !policy || !rec || !DECISIONS.includes(rec.decision) ||
+      !(Number.isFinite(rec.amount) || rec.amount === null) ||
+      !Array.isArray(rec.flags) || !rec.cites?.length || !verifyCites(rec.cites, wording).every(c => c.ok) ||
+      trace.outcome !== 'success' || !trace.steps.some(s =>
+        s.tool === 'submit_recommendation' && !s.rejected && s.text === `Submitted "${rec.decision}": accepted`)) return null;
+  return route({ claim, policy, estimate: data.estimates[id], rec, wording }, DEFAULT_LIMIT);
+}
+
+// Score every expected case, even if the recording has fewer entries.
+export function scoreRun(data, recording) {
+  const rows = Object.entries(data.key.claims).map(([id, expected]) => {
+    const trace = recording.claims[id];
+    const rec = trace?.recommendation;
+    const routed = replay(data, recording, id);
+    return {
+      id, expected, trace, rec, routed,
+      decision: !!routed && rec.decision === expected.decision,
+      amount: !!routed && rec.amount === expected.amount,
+      lane: !!routed && routed.action === expected.route,
+    };
+  });
+  return {
+    label: recording.runId.replace('run', 'Run '),
+    rows, decisions: rows.filter(r => r.decision).length, amounts: rows.filter(r => r.amount).length,
+    lanes: rows.filter(r => r.lane).length, both: rows.filter(r => r.decision && r.amount).length,
+  };
+}
+
+export function sensorStory(data, scores) {
+  const rows = scores.map(score => score.rows.find(row => row.id === repairId));
+  const [before, after] = rows;
+  const estimate = data.estimates[repairId];
+  const sensor = estimate?.lines.find(([label]) => label.includes('parking sensor'))?.[1];
+  if (!sensor || rows.some(row => !row?.decision || !row.amount || row.rec.decision !== 'pay')) return null;
+  const input = caseInput({ claim: repairId }, data);
+  const calc = payout(input.policy, before.rec.coverage, estimate);
+  const mentions = line => line.includes('parking sensor') && line.includes('$' + sensor);
+  // Attribute the hold to the sensor only if that flag was the sole blocker.
+  if (!calc || rows.some(row => row.rec.amount !== calc.amount || row.rec.coverage !== before.expected.coverage) ||
+      before.routed.action !== 'adjuster' || before.routed.failed.length !== 1 ||
+      before.routed.failed[0].id !== 'flags' || before.rec.flags.length !== 1 ||
+      !mentions(before.rec.flags[0]) || !after.rec.notes?.some(mentions) ||
+      after.routed.action !== 'act' || input.text.toLowerCase().includes('sensor')) return null;
+  return { calc, sensor };
+}
+
+export function evaluateClaim(data, id, input, limit) {
+  if (!input.text.trim()) return null;
+  const original = id === 'own' ? null : caseInput({ claim: id }, data);
+  const same = original && ['text', 'lossDate', 'reportedDate', 'estimateTotal'].every(k => input[k] === original[k])
+    && input.policy.id === original.policy.id;
+  const secondRead = same && replay(data, data.run, id) ? original.secondRead : null;
+  const result = triage({ ...input, secondRead, wording: data.wording, limit });
+  return { ...result, secondRead };
+}

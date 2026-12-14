@@ -4,6 +4,8 @@
 // A sample claim carries the recorded agent's read of its text as the second read. Typed text has none,
 // so a payment proposed from typed text always goes to a person.
 
+export const DEFAULT_LIMIT = 5000;
+
 const TYPED = { loss: '2026-12-01', reported: '2026-12-02' };
 
 export const CASES = [
@@ -63,9 +65,9 @@ export function caseInput(c, data) {
 // Run every case through an engine (the real one or one with a planted bug).
 export function runCases(engine, data, cases = CASES) {
   return cases.map((c) => {
-    const { rec, routed } = engine.triage({ ...caseInput(c, data), limit: c.limit ?? 5000, wording: data.wording });
-    const got = { lane: routed.action, decision: rec.decision, amount: rec.amount ?? null };
-    const wrong = Object.keys(c.expect).filter((k) => c.expect[k] !== got[k]);
+    const { rec, routed } = engine.triage({ ...caseInput(c, data), limit: c.limit ?? DEFAULT_LIMIT, wording: data.wording });
+    const got = { lane: routed.action, decision: rec.decision, amount: rec.amount };
+    const wrong = Object.keys(got).filter(k => !Object.hasOwn(c.expect, k) || c.expect[k] !== got[k]);
     return { case: c, got, ok: wrong.length === 0, wrong };
   });
 }
